@@ -18,8 +18,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.agents.graph import PerlicaOrchestrator
+from app.agents.state import TraceBroker
+from app.api.ai_provider_routes import router as ai_provider_router
 from app.config import Database, Settings, get_settings
 from app.errors import AppError, problem
+from app.features.agents import router as agents_router
 from app.features.auth.jwt import TokenVerifier
 from app.features.health import router as health_router
 from app.log import configure_logging
@@ -59,6 +63,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     application.state.settings = resolved_settings
     application.state.verifier = TokenVerifier(resolved_settings)
+    application.state.trace_broker = TraceBroker(
+        secrets_to_scrub=PerlicaOrchestrator._collect_secrets(resolved_settings)
+    )
     application.state.db = Database(
         resolved_settings.database_url,
         min_size=resolved_settings.db_pool_min,
@@ -125,6 +132,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     application.include_router(health_router)
+    application.include_router(agents_router)
+    application.include_router(ai_provider_router)
     return application
 
 

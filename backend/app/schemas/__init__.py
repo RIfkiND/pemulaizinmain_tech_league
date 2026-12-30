@@ -1,4 +1,4 @@
-"""Standard API response envelope shared across PERLICA endpoints."""
+"""Shared Pydantic v2 schemas for PERLICA backend."""
 
 from __future__ import annotations
 
@@ -11,3 +11,6 @@ class ApiResponse[T](BaseModel):
     success: bool = True
     data: T
     meta: dict[str, Any] = Field(default_factory=dict)
+
+
+__all__ = ["ApiResponse"]

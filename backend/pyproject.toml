@@ -20,6 +20,7 @@ dependencies = [
   "langgraph>=1.0",
   "google-genai>=1.0",
   "groq>=0.11",
+  "cryptography>=43.0",
 ]
 
 [project.optional-dependencies]
@@ -42,6 +43,7 @@ markers = ["integration: requires PostgreSQL (TEST_DATABASE_URL)"]
 [tool.ruff]
 line-length = 110
 target-version = "py312"
+extend-exclude = ["scripts/seed_demo.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "ASYNC", "S", "RUF"]
