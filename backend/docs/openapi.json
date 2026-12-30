@@ -1,28 +1,25 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "BERSAMA API (spike)",
+    "title": "PERLICA API",
+    "description": "PERLICA MSME Data Treatment, Bookkeeping, Causal Analysis, and HITL Governance API",
     "version": "0.1.0"
   },
   "paths": {
-    "/healthz": {
+    "/api/v1/health": {
       "get": {
         "tags": [
           "health"
         ],
-        "summary": "Healthz",
-        "operationId": "healthz_healthz_get",
+        "summary": "Health Check",
+        "operationId": "health_check_api_v1_health_get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "type": "object",
-                  "title": "Response Healthz Healthz Get"
+                  "$ref": "#/components/schemas/ApiResponse_HealthStatus_"
                 }
               }
             }
@@ -30,233 +27,31 @@
         }
       }
     },
-    "/readyz": {
-      "get": {
-        "tags": [
-          "health"
-        ],
-        "summary": "Readyz",
-        "operationId": "readyz_readyz_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "type": "object",
-                  "title": "Response Readyz Readyz Get"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/auth/oauth/{provider}": {
-      "get": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Start Oauth",
-        "operationId": "start_oauth_v1_auth_oauth__provider__get",
-        "parameters": [
-          {
-            "name": "provider",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Provider"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OAuthStartResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/auth/callback": {
-      "get": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Oauth Callback",
-        "operationId": "oauth_callback_v1_auth_callback_get",
-        "parameters": [
-          {
-            "name": "code",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "minLength": 1
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Code"
-            }
-          },
-          {
-            "name": "state",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "State"
-            }
-          },
-          {
-            "name": "error",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Error"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OAuthCallbackResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/auth/me": {
-      "get": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Auth Me",
-        "operationId": "auth_me_v1_auth_me_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UserProfile"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
-    "/v1/teams": {
-      "get": {
-        "tags": [
-          "teams"
-        ],
-        "summary": "List Teams",
-        "operationId": "list_teams_v1_teams_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response List Teams V1 Teams Get"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      },
+    "/api/v1/agent/heal": {
       "post": {
         "tags": [
-          "teams"
+          "agents"
         ],
-        "summary": "Create Team",
-        "operationId": "create_team_v1_teams_post",
+        "summary": "Run Self Healing",
+        "description": "Run Data Engineer self-healing workflow on raw transactions (all authenticated roles).",
+        "operationId": "run_self_healing_api_v1_agent_heal_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TeamIn"
+                "$ref": "#/components/schemas/HealRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "201": {
+          "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Create Team V1 Teams Post"
+                  "$ref": "#/components/schemas/ApiResponse_HealResponse_"
                 }
               }
             }
@@ -279,39 +74,31 @@
         ]
       }
     },
-    "/v1/teams/{team_id}/members": {
-      "get": {
+    "/api/v1/agent/plan": {
+      "post": {
         "tags": [
-          "teams"
+          "agents"
         ],
-        "summary": "List Members",
-        "operationId": "list_members_v1_teams__team_id__members_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "team_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Team Id"
+        "summary": "Run Diagnostic Plan",
+        "description": "Run multi-agent diagnostic plan (Business Advisor -> Economist -> Business Advisor HITL).",
+        "operationId": "run_diagnostic_plan_api_v1_agent_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanRequest"
+              }
             }
-          }
-        ],
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response List Members V1 Teams  Team Id  Members Get"
+                  "$ref": "#/components/schemas/ApiResponse_PlanResponse_"
                 }
               }
             }
@@ -323,55 +110,42 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/teams/{team_id}/invites": {
-      "post": {
-        "tags": [
-          "teams"
-        ],
-        "summary": "Create Invite",
-        "operationId": "create_invite_v1_teams__team_id__invites_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "team_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Team Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/InviteIn"
               }
             }
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/agent/what-if": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Run What If",
+        "description": "Run What-If simulation in the AST-validated restricted Python sandbox (5s timeout).",
+        "operationId": "run_what_if_api_v1_agent_what_if_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatIfRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "201": {
+          "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Create Invite V1 Teams  Team Id  Invites Post"
+                  "$ref": "#/components/schemas/ApiResponse_WhatIfResponse_"
                 }
               }
             }
@@ -386,926 +160,93 @@
               }
             }
           }
-        }
-      }
-    },
-    "/v1/invites/{token}/accept": {
-      "post": {
-        "tags": [
-          "teams"
-        ],
-        "summary": "Accept Invite",
-        "operationId": "accept_invite_v1_invites__token__accept_post",
+        },
         "security": [
           {
             "HTTPBearer": []
           }
+        ]
+      }
+    },
+    "/api/v1/episodic-memory/rules": {
+      "post": {
+        "tags": [
+          "agents"
         ],
+        "summary": "Save Episodic Memory Rule",
+        "description": "Save a confirmed user category rule into `episodic_memory` (owner/ops_manager).",
+        "operationId": "save_episodic_memory_rule_api_v1_episodic_memory_rules_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EpisodicMemoryRuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_EpisodicMemoryRuleResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/agent/runs/{run_id}/stream": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Stream Agent Trace",
+        "description": "Server-Sent Events (SSE) endpoint streaming Glass-Box reasoning trace events.\n\nAccepts either `Authorization: Bearer <jwt>` or `?token=<jwt>` for browser EventSource.\nNever leaks API keys, DB credentials, or raw system prompts.",
+        "operationId": "stream_agent_trace_api_v1_agent_runs__run_id__stream_get",
         "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
           {
             "name": "token",
-            "in": "path",
-            "required": true,
+            "in": "query",
+            "required": false,
             "schema": {
-              "type": "string",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "Token"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Accept Invite V1 Invites  Token  Accept Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/me": {
-      "get": {
-        "tags": [
-          "teams"
-        ],
-        "summary": "Me",
-        "operationId": "me_v1_me_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Me V1 Me Get"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      },
-      "patch": {
-        "tags": [
-          "teams"
-        ],
-        "summary": "Update Me",
-        "operationId": "update_me_v1_me_patch",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConsentIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Update Me V1 Me Patch"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
-    "/v1/teams/{team_id}/messages": {
-      "post": {
-        "tags": [
-          "rooms"
-        ],
-        "summary": "Send Message",
-        "operationId": "send_message_v1_teams__team_id__messages_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "team_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Team Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MessageIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Send Message V1 Teams  Team Id  Messages Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "tags": [
-          "rooms"
-        ],
-        "summary": "List Messages",
-        "operationId": "list_messages_v1_teams__team_id__messages_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "team_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Team Id"
-            }
-          },
-          {
-            "name": "room",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "enum": [
-                "team",
-                "private"
-              ],
-              "type": "string",
-              "default": "team",
-              "title": "Room"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 100,
-              "minimum": 1,
-              "default": 50,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cursor"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response List Messages V1 Teams  Team Id  Messages Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/teams/{team_id}/brain": {
-      "get": {
-        "tags": [
-          "brain"
-        ],
-        "summary": "Get Brain",
-        "description": "Project Brain. Tanpa as_of: semua item tim (termasuk proposed). Dengan as_of: item yang\nberlaku dan sudah tercatat pada waktu itu (semantik bitemporal, blueprint 02 bagian 3).",
-        "operationId": "get_brain_v1_teams__team_id__brain_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "team_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Team Id"
-            }
-          },
-          {
-            "name": "as_of",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "As Of"
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Status"
-            }
-          },
-          {
-            "name": "kc_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Kc Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Get Brain V1 Teams  Team Id  Brain Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/memory/{item_id}/confirm": {
-      "post": {
-        "tags": [
-          "brain"
-        ],
-        "summary": "Confirm",
-        "operationId": "confirm_v1_memory__item_id__confirm_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "item_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Item Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConfirmIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Confirm V1 Memory  Item Id  Confirm Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/teams/{team_id}/notes": {
-      "post": {
-        "tags": [
-          "brain"
-        ],
-        "summary": "Create Private Note",
-        "description": "Catatan pribadi (M1). Hanya pemilik dan Personal Agent-nya yang bisa membaca.",
-        "operationId": "create_private_note_v1_teams__team_id__notes_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "team_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Team Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NoteIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Create Private Note V1 Teams  Team Id  Notes Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/teams/{team_id}/kcs": {
-      "get": {
-        "tags": [
-          "brain"
-        ],
-        "summary": "List Kcs",
-        "operationId": "list_kcs_v1_teams__team_id__kcs_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "team_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Team Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response List Kcs V1 Teams  Team Id  Kcs Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/kcs/{kc_id}": {
-      "patch": {
-        "tags": [
-          "brain"
-        ],
-        "summary": "Patch Kc",
-        "operationId": "patch_kc_v1_kcs__kc_id__patch",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "kc_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Kc Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/KCPatch"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Patch Kc V1 Kcs  Kc Id  Patch"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/passport/preview": {
-      "post": {
-        "tags": [
-          "passport"
-        ],
-        "summary": "Preview",
-        "operationId": "preview_v1_passport_preview_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PreviewIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Preview V1 Passport Preview Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
-    "/v1/passport/share": {
-      "post": {
-        "tags": [
-          "passport"
-        ],
-        "summary": "Share",
-        "description": "Bagikan teks yang SUDAH disetujui pengguna ke M2 sebagai usulan (propose-confirm).",
-        "operationId": "share_v1_passport_share_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ShareIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Share V1 Passport Share Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
-    "/v1/agents/me/ask": {
-      "post": {
-        "tags": [
-          "agents"
-        ],
-        "summary": "Ask Personal",
-        "operationId": "ask_personal_v1_agents_me_ask_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AskIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Ask Personal V1 Agents Me Ask Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
-    "/v1/agents/team/ask": {
-      "post": {
-        "tags": [
-          "agents"
-        ],
-        "summary": "Ask Team",
-        "operationId": "ask_team_v1_agents_team_ask_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AskIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Ask Team V1 Agents Team Ask Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
-    "/v1/agents/answers/{answer_id}/post": {
-      "post": {
-        "tags": [
-          "agents"
-        ],
-        "summary": "Post Answer",
-        "operationId": "post_answer_v1_agents_answers__answer_id__post_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "answer_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Answer Id"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Post Answer V1 Agents Answers  Answer Id  Post Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/briefing/turn": {
-      "post": {
-        "tags": [
-          "agents"
-        ],
-        "summary": "Briefing",
-        "operationId": "briefing_v1_briefing_turn_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BriefingIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Briefing V1 Briefing Turn Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
-    "/v1/checks/next": {
-      "get": {
-        "tags": [
-          "explain-back"
-        ],
-        "summary": "Next Check",
-        "operationId": "next_check_v1_checks_next_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "team_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Team Id"
             }
           }
         ],
@@ -1330,682 +271,244 @@
           }
         }
       }
-    },
-    "/v1/checks/{question_id}/answer": {
-      "post": {
-        "tags": [
-          "explain-back"
-        ],
-        "summary": "Answer Check",
-        "operationId": "answer_check_v1_checks__question_id__answer_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "question_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Question Id"
-            }
-          },
-          {
-            "name": "idempotency-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Idempotency-Key"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AnswerIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Answer Check V1 Checks  Question Id  Answer Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/checks/attempts/{attempt_id}": {
-      "get": {
-        "tags": [
-          "explain-back"
-        ],
-        "summary": "Get Attempt",
-        "operationId": "get_attempt_v1_checks_attempts__attempt_id__get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "attempt_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Attempt Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Get Attempt V1 Checks Attempts  Attempt Id  Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/peer-requests": {
-      "get": {
-        "tags": [
-          "explain-back"
-        ],
-        "summary": "My Peer Requests",
-        "operationId": "my_peer_requests_v1_peer_requests_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response My Peer Requests V1 Peer Requests Get"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
-    "/v1/peer-requests/{request_id}/grade": {
-      "post": {
-        "tags": [
-          "explain-back"
-        ],
-        "summary": "Peer Grade",
-        "operationId": "peer_grade_v1_peer_requests__request_id__grade_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "request_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Request Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PeerGradeIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Peer Grade V1 Peer Requests  Request Id  Grade Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/teams/{team_id}/understanding": {
-      "get": {
-        "tags": [
-          "explain-back"
-        ],
-        "summary": "Understanding",
-        "operationId": "understanding_v1_teams__team_id__understanding_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "team_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Team Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Understanding V1 Teams  Team Id  Understanding Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/me/understanding": {
-      "get": {
-        "tags": [
-          "explain-back"
-        ],
-        "summary": "My Understanding",
-        "operationId": "my_understanding_v1_me_understanding_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "team_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Team Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response My Understanding V1 Me Understanding Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/me/digest": {
-      "get": {
-        "tags": [
-          "explain-back"
-        ],
-        "summary": "Digest",
-        "operationId": "digest_v1_me_digest_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "team_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Team Id"
-            }
-          },
-          {
-            "name": "since",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Since"
-            }
-          },
-          {
-            "name": "mark_delivered",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Mark Delivered"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Digest V1 Me Digest Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/teams/{team_id}/credits": {
-      "get": {
-        "tags": [
-          "credits"
-        ],
-        "summary": "Get Credits",
-        "operationId": "get_credits_v1_teams__team_id__credits_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "team_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Team Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Get Credits V1 Teams  Team Id  Credits Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/teams/{team_id}/credits/topup": {
-      "post": {
-        "tags": [
-          "credits"
-        ],
-        "summary": "Topup",
-        "description": "Top-up SIMULASI. Tidak ada payment gateway di MVP.",
-        "operationId": "topup_v1_teams__team_id__credits_topup_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "team_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Team Id"
-            }
-          },
-          {
-            "name": "idempotency-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Idempotency-Key"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TopupIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Topup V1 Teams  Team Id  Credits Topup Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
     "schemas": {
-      "AnswerIn": {
+      "ApiResponse_EpisodicMemoryRuleResponse_": {
         "properties": {
-          "answer": {
-            "type": "string",
-            "maxLength": 4000,
-            "minLength": 1,
-            "title": "Answer"
-          },
-          "ai_assisted": {
+          "success": {
             "type": "boolean",
-            "title": "Ai Assisted",
-            "default": false
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "$ref": "#/components/schemas/EpisodicMemoryRuleResponse"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
           }
         },
         "type": "object",
         "required": [
-          "answer"
+          "data"
         ],
-        "title": "AnswerIn"
+        "title": "ApiResponse[EpisodicMemoryRuleResponse]"
       },
-      "AskIn": {
+      "ApiResponse_HealResponse_": {
         "properties": {
-          "team_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Team Id"
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
           },
-          "question": {
-            "type": "string",
-            "maxLength": 1000,
-            "minLength": 2,
-            "title": "Question"
+          "data": {
+            "$ref": "#/components/schemas/HealResponse"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
           }
         },
         "type": "object",
         "required": [
-          "team_id",
-          "question"
+          "data"
         ],
-        "title": "AskIn"
+        "title": "ApiResponse[HealResponse]"
       },
-      "BriefingIn": {
+      "ApiResponse_HealthStatus_": {
         "properties": {
-          "team_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Team Id"
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
           },
-          "history": {
-            "items": {
-              "additionalProperties": {
-                "type": "string"
-              },
-              "type": "object"
-            },
-            "type": "array",
-            "maxItems": 40,
-            "title": "History"
+          "data": {
+            "$ref": "#/components/schemas/HealthStatus"
           },
-          "message": {
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponse[HealthStatus]"
+      },
+      "ApiResponse_PlanResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "$ref": "#/components/schemas/PlanResponse"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponse[PlanResponse]"
+      },
+      "ApiResponse_WhatIfResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "$ref": "#/components/schemas/WhatIfResponse"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponse[WhatIfResponse]"
+      },
+      "EpisodicMemoryRuleRequest": {
+        "properties": {
+          "keyword": {
             "type": "string",
-            "maxLength": 1000,
+            "maxLength": 100,
             "minLength": 1,
-            "title": "Message"
-          }
-        },
-        "type": "object",
-        "required": [
-          "team_id",
-          "message"
-        ],
-        "title": "BriefingIn"
-      },
-      "ConfirmIn": {
-        "properties": {
-          "action": {
+            "title": "Keyword"
+          },
+          "assigned_category": {
             "type": "string",
-            "enum": [
-              "confirm",
-              "edit",
-              "reject"
-            ],
-            "title": "Action"
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Assigned Category"
           },
-          "content": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Content"
-          },
-          "ai_assisted": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ai Assisted"
-          }
-        },
-        "type": "object",
-        "required": [
-          "action"
-        ],
-        "title": "ConfirmIn"
-      },
-      "ConsentIn": {
-        "properties": {
-          "consent_explainback": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Consent Explainback"
-          },
-          "consent_voice": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Consent Voice"
-          },
-          "display_name": {
+          "default_account_code": {
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 120,
-                "minLength": 1
+                "maxLength": 20
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Display Name"
+            "title": "Default Account Code"
+          },
+          "rule_description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Description"
+          },
+          "source_action_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Action Id"
           }
         },
         "type": "object",
-        "title": "ConsentIn"
+        "required": [
+          "keyword",
+          "assigned_category"
+        ],
+        "title": "EpisodicMemoryRuleRequest"
+      },
+      "EpisodicMemoryRuleResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "keyword": {
+            "type": "string",
+            "title": "Keyword"
+          },
+          "assigned_category": {
+            "type": "string",
+            "title": "Assigned Category"
+          },
+          "rule_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Description"
+          },
+          "source_action_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Action Id"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "keyword",
+          "assigned_category"
+        ],
+        "title": "EpisodicMemoryRuleResponse"
       },
       "HTTPValidationError": {
         "properties": {
@@ -2020,341 +523,235 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
-      "InviteIn": {
+      "HealRequest": {
         "properties": {
-          "expires_in_hours": {
-            "type": "integer",
-            "maximum": 336.0,
-            "minimum": 1.0,
-            "title": "Expires In Hours",
-            "default": 72
-          }
-        },
-        "type": "object",
-        "title": "InviteIn"
-      },
-      "KCPatch": {
-        "properties": {
-          "name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 160,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
+          "raw_transactions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "maxItems": 2000,
+            "minItems": 1,
+            "title": "Raw Transactions"
           },
-          "criticality": {
+          "max_retries": {
             "anyOf": [
               {
                 "type": "integer",
                 "maximum": 3.0,
-                "minimum": 1.0
+                "minimum": 0.0
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Criticality"
-          }
-        },
-        "type": "object",
-        "title": "KCPatch"
-      },
-      "MessageIn": {
-        "properties": {
-          "room": {
-            "type": "string",
-            "enum": [
-              "team",
-              "private"
-            ],
-            "title": "Room"
-          },
-          "body": {
-            "type": "string",
-            "maxLength": 8000,
-            "minLength": 1,
-            "title": "Body"
-          },
-          "client_msg_id": {
-            "type": "string",
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Client Msg Id"
+            "title": "Max Retries"
           }
         },
         "type": "object",
         "required": [
-          "room",
-          "body",
-          "client_msg_id"
+          "raw_transactions"
         ],
-        "title": "MessageIn"
+        "title": "HealRequest"
       },
-      "NoteIn": {
+      "HealResponse": {
         "properties": {
-          "title": {
+          "run_id": {
             "type": "string",
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Title"
+            "title": "Run Id"
           },
-          "text": {
-            "type": "string",
-            "maxLength": 8000,
-            "minLength": 1,
-            "title": "Text"
-          }
-        },
-        "type": "object",
-        "required": [
-          "title",
-          "text"
-        ],
-        "title": "NoteIn"
-      },
-      "OAuthCallbackResponse": {
-        "properties": {
-          "access_token": {
-            "type": "string",
-            "title": "Access Token"
+          "cleaned_transactions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Cleaned Transactions"
           },
-          "refresh_token": {
-            "type": "string",
-            "title": "Refresh Token"
+          "ambiguous_transactions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Ambiguous Transactions"
           },
-          "token_type": {
-            "type": "string",
-            "title": "Token Type",
-            "default": "bearer"
+          "duplicate_transactions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Duplicate Transactions"
           },
-          "expires_in": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Expires In"
+          "pending_actions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Pending Actions"
           },
-          "user": {
-            "$ref": "#/components/schemas/UserProfile"
-          }
-        },
-        "type": "object",
-        "required": [
-          "access_token",
-          "refresh_token",
-          "user"
-        ],
-        "title": "OAuthCallbackResponse"
-      },
-      "OAuthStartResponse": {
-        "properties": {
-          "authorization_url": {
-            "type": "string",
-            "title": "Authorization Url"
-          },
-          "state": {
-            "type": "string",
-            "title": "State"
-          }
-        },
-        "type": "object",
-        "required": [
-          "authorization_url",
-          "state"
-        ],
-        "title": "OAuthStartResponse"
-      },
-      "PeerGradeIn": {
-        "properties": {
-          "grade": {
+          "retry_count": {
             "type": "integer",
-            "maximum": 2.0,
-            "minimum": 0.0,
-            "title": "Grade"
-          }
-        },
-        "type": "object",
-        "required": [
-          "grade"
-        ],
-        "title": "PeerGradeIn"
-      },
-      "PreviewIn": {
-        "properties": {
-          "team_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Team Id"
+            "title": "Retry Count"
           },
-          "source_item_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Item Id"
-          },
-          "text": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 8000
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Text"
-          }
-        },
-        "type": "object",
-        "required": [
-          "team_id"
-        ],
-        "title": "PreviewIn"
-      },
-      "ShareIn": {
-        "properties": {
-          "team_id": {
+          "model_used": {
             "type": "string",
-            "format": "uuid",
-            "title": "Team Id"
+            "title": "Model Used"
           },
-          "title": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Title"
-          },
-          "masked_text": {
-            "type": "string",
-            "maxLength": 8000,
-            "minLength": 1,
-            "title": "Masked Text"
-          },
-          "source_item_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Item Id"
-          }
-        },
-        "type": "object",
-        "required": [
-          "team_id",
-          "title",
-          "masked_text"
-        ],
-        "title": "ShareIn"
-      },
-      "TeamIn": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Name"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name"
-        ],
-        "title": "TeamIn"
-      },
-      "TopupIn": {
-        "properties": {
-          "amount_idr": {
-            "type": "integer",
-            "maximum": 5000000.0,
-            "minimum": 10000.0,
-            "title": "Amount Idr"
-          }
-        },
-        "type": "object",
-        "required": [
-          "amount_idr"
-        ],
-        "title": "TopupIn"
-      },
-      "UserProfile": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "display_name": {
-            "type": "string",
-            "maxLength": 120,
-            "title": "Display Name"
-          },
-          "is_active": {
+          "used_fallback": {
             "type": "boolean",
-            "title": "Is Active"
+            "title": "Used Fallback"
           },
-          "consent_explainback": {
-            "type": "boolean",
-            "title": "Consent Explainback"
+          "trace_events": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Trace Events"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "cleaned_transactions",
+          "ambiguous_transactions",
+          "duplicate_transactions",
+          "pending_actions",
+          "retry_count",
+          "model_used",
+          "used_fallback",
+          "trace_events"
+        ],
+        "title": "HealResponse"
+      },
+      "HealthStatus": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
           },
-          "consent_voice": {
-            "type": "boolean",
-            "title": "Consent Voice"
+          "service": {
+            "type": "string",
+            "title": "Service"
           },
-          "consent_at": {
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          },
+          "database": {
+            "type": "string",
+            "title": "Database"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "service",
+          "environment",
+          "database"
+        ],
+        "title": "HealthStatus"
+      },
+      "PlanRequest": {
+        "properties": {
+          "instruction": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Instruction",
+            "default": "Analisis tren pemasukan dan pengeluaran 6 bulan terakhir, temukan penyebab perubahan laba, dan siapkan opsi efisiensi."
+          },
+          "transactions": {
             "anyOf": [
               {
-                "type": "string",
-                "format": "date-time"
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Consent At"
-          },
-          "created_at": {
+            "title": "Transactions"
+          }
+        },
+        "type": "object",
+        "title": "PlanRequest"
+      },
+      "PlanResponse": {
+        "properties": {
+          "run_id": {
             "type": "string",
-            "format": "date-time",
-            "title": "Created At"
+            "title": "Run Id"
           },
-          "updated_at": {
+          "subtasks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Subtasks"
+          },
+          "analytics": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Analytics"
+          },
+          "causal_summary": {
             "type": "string",
-            "format": "date-time",
-            "title": "Updated At"
+            "title": "Causal Summary"
+          },
+          "recommendations": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Recommendations"
+          },
+          "pending_actions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Pending Actions"
+          },
+          "model_used": {
+            "type": "string",
+            "title": "Model Used"
+          },
+          "used_fallback": {
+            "type": "boolean",
+            "title": "Used Fallback"
+          },
+          "trace_events": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Trace Events"
           }
         },
         "type": "object",
         "required": [
-          "id",
-          "display_name",
-          "is_active",
-          "consent_explainback",
-          "consent_voice",
-          "created_at",
-          "updated_at"
+          "run_id",
+          "subtasks",
+          "analytics",
+          "causal_summary",
+          "recommendations",
+          "pending_actions",
+          "model_used",
+          "used_fallback",
+          "trace_events"
         ],
-        "title": "UserProfile"
+        "title": "PlanResponse"
       },
       "ValidationError": {
         "properties": {
@@ -2395,6 +792,161 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WhatIfRequest": {
+        "properties": {
+          "instruction": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Instruction",
+            "default": "Simulasi skenario arus kas"
+          },
+          "baseline_income": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Income"
+          },
+          "baseline_expense": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Expense"
+          },
+          "price_change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Price Change Pct",
+            "default": "0"
+          },
+          "volume_change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Volume Change Pct",
+            "default": "0"
+          },
+          "expense_change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Expense Change Pct",
+            "default": "0"
+          },
+          "custom_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Code"
+          },
+          "stage_as_pending_action": {
+            "type": "boolean",
+            "title": "Stage As Pending Action",
+            "default": false
+          },
+          "transactions": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transactions"
+          }
+        },
+        "type": "object",
+        "title": "WhatIfRequest"
+      },
+      "WhatIfResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "what_if_result": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "What If Result"
+          },
+          "pending_actions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Pending Actions"
+          },
+          "model_used": {
+            "type": "string",
+            "title": "Model Used"
+          },
+          "used_fallback": {
+            "type": "boolean",
+            "title": "Used Fallback"
+          },
+          "trace_events": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Trace Events"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "what_if_result",
+          "pending_actions",
+          "model_used",
+          "used_fallback",
+          "trace_events"
+        ],
+        "title": "WhatIfResponse"
       }
     },
     "securitySchemes": {
