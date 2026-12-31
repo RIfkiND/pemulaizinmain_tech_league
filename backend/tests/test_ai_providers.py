@@ -313,7 +313,11 @@ async def test_ai_provider_routes_crud_patch_semantics_and_redaction(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv("TEST_FALLBACK_ENV_KEY", raising=False)
-    settings = Settings(app_env="test", supabase_jwt_secret=SecretStr(TEST_JWT_SECRET))
+    settings = Settings(
+        _env_file=None,
+        app_env="test",
+        supabase_jwt_secret=SecretStr(TEST_JWT_SECRET),
+    )
     app = create_app(settings)
     repo = InMemoryAIProviderRepository()
     app.state.ai_provider_repo = repo

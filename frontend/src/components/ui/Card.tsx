@@ -7,7 +7,13 @@ interface CardProps extends HTMLAttributes<HTMLElement> {
 
 export function Card({ children, className, ...props }: CardProps) {
   return (
-    <section className={cn('card', className)} {...props}>
+    <section
+      className={cn(
+        'min-w-0 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6',
+        className,
+      )}
+      {...props}
+    >
       {children}
     </section>
   )

@@ -34,9 +34,9 @@ class Settings(BaseSettings):
 
     # LLM Engine (Primary: Google Gemini, Fallback: Groq; optional fallbacks when DB key is NULL)
     gemini_api_key: SecretStr | None = None
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     groq_api_key: SecretStr | None = None
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-120b"
     llm_timeout_seconds: float = 20.0
 
     # Guardrails & Sandbox Limits (Render 512 MB Safe)

@@ -94,16 +94,18 @@ export function TransactionsPage() {
   }
 
   return (
-    <div className="page-content">
+    <div className="mx-auto w-full max-w-5xl">
       <PageHeader
         description="Check a transaction file before connecting it to a governed import workflow."
         eyebrow="Records"
         title="Transactions"
       />
-      <Card className="upload-card">
-        <div className="upload-card__intro">
-          <h2>Check a CSV header</h2>
-          <p>
+      <Card className="grid gap-5">
+        <div>
+          <h2 className="m-0 text-lg font-bold text-[var(--text-primary)]">
+            Check a CSV header
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
             This local preview reads only the first row. It does not upload, save, or
             import the file.
           </p>
@@ -116,7 +118,7 @@ export function TransactionsPage() {
           onChange={handleFileChange}
           type="file"
         />
-        {isReading && <Skeleton className="upload-card__loading" label="Reading CSV file" />}
+        {isReading && <Skeleton className="max-w-md" label="Reading CSV file" />}
         {error && (
           <ErrorBanner
             message={error}
@@ -125,19 +127,34 @@ export function TransactionsPage() {
           />
         )}
         {preview ? (
-          <section aria-live="polite" className="csv-preview">
-            <div className="csv-preview__heading">
+          <section
+            aria-live="polite"
+            className="border-t border-[var(--border-subtle)] pt-5"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="section-kicker">Local header check</p>
-                <h3>{preview.fileName}</h3>
+                <p className="m-0 mb-1.5 font-[var(--font-mono)] text-xs font-medium text-[#006BB8]">
+                  Local header check
+                </p>
+                <h3 className="m-0 break-all text-base font-bold text-[var(--text-primary)]">
+                  {preview.fileName}
+                </h3>
               </div>
               <Button onClick={() => setPreview(null)} variant="quiet">
                 Clear preview
               </Button>
             </div>
-            <ul aria-label="CSV column names" className="csv-preview__headers">
+            <ul
+              aria-label="CSV column names"
+              className="mt-4 flex list-none flex-wrap gap-2 p-0"
+            >
               {preview.headers.map((header, index) => (
-                <li key={`${header}-${index}`}>{header}</li>
+                <li
+                  className="max-w-full break-all rounded-md border border-[#BCE6FF] bg-[var(--color-primary-soft)] px-2.5 py-1.5 font-[var(--font-mono)] text-xs text-[#006BB8]"
+                  key={`${header}-${index}`}
+                >
+                  {header}
+                </li>
               ))}
             </ul>
           </section>

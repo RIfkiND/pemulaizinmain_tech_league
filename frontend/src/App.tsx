@@ -15,7 +15,6 @@ import { LandingPage } from './pages/LandingPage'
 import { TransactionsPage } from './pages/TransactionsPage'
 import { buttonStyles } from './lib/buttonStyles'
 import { useTheme } from './hooks/useTheme'
-import './App.css'
 
 interface PlaceholderPageProps {
   title: string
@@ -24,9 +23,9 @@ interface PlaceholderPageProps {
 
 function PlaceholderPage({ title, description }: PlaceholderPageProps) {
   return (
-    <div className="page-content">
+    <div className="mx-auto w-full max-w-5xl">
       <PageHeader description={description} eyebrow="Phase 2" title={title} />
-      <Card className="placeholder-card">
+      <Card>
         <EmptyState
           description={`${title} is not connected in this phase. This destination is reserved for the next frontend handoff.`}
           title="Coming soon"
@@ -43,29 +42,50 @@ function PlaceholderPage({ title, description }: PlaceholderPageProps) {
 
 function LoginPage() {
   return (
-    <div className="standalone-page">
-      <header className="standalone-page__header">
-        <Link aria-label="PERLICA home" className="wordmark" to="/">
-          PERLICA
+    <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <header className="mx-auto flex min-h-[76px] w-full max-w-[1440px] items-center justify-between gap-5 border-b border-[var(--border-subtle)] px-6 sm:px-14">
+        <Link
+          aria-label="PERLICA home"
+          className="inline-flex min-h-11 items-center gap-2 font-[var(--font-pixel)] text-xl font-bold tracking-wider text-[var(--text-primary)] no-underline"
+          to="/"
+        >
+          <span aria-hidden="true" className="inline-block size-3 bg-[#0099FF]" />
+          <span>PERLICA</span>
         </Link>
         <nav aria-label="Main navigation">
-          <Link to="/">Home</Link>
+          <Link
+            className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--text-secondary)] no-underline hover:text-[#006BB8]"
+            to="/"
+          >
+            Home
+          </Link>
         </nav>
       </header>
-      <main className="login-page__content">
-        <p className="section-kicker">Account access</p>
-        <h1>Sign in to PERLICA</h1>
-        <p>
+      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-6 py-12">
+        <p className="m-0 mb-2 font-[var(--font-mono)] text-xs font-medium text-[#006BB8]">
+          Account access
+        </p>
+        <h1 className="m-0 text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+          Sign in to PERLICA
+        </h1>
+        <p className="mt-3 text-base leading-relaxed text-[var(--text-secondary)]">
           Sign-in is not connected in this frontend preview. Continue to the workspace
           preview or return when authentication is available.
         </p>
-        <Link className={buttonStyles('primary')} to="/overview">
-          Open workspace preview
-        </Link>
+        <div className="mt-6">
+          <Link className={buttonStyles('primary')} to="/overview">
+            Open workspace preview
+          </Link>
+        </div>
       </main>
-      <footer className="standalone-page__footer">
-        <span className="wordmark wordmark--small">PERLICA</span>
-        <span>Sign-in preview</span>
+      <div aria-hidden="true" className="pixel-skyline w-full" />
+      <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <div className="mx-auto flex min-h-14 w-full max-w-[1440px] items-center justify-between gap-4 px-6 text-xs text-[var(--text-secondary)] sm:px-14">
+          <span className="font-[var(--font-pixel)] text-sm font-bold tracking-wider text-[var(--text-primary)]">
+            PERLICA
+          </span>
+          <span>Sign-in preview</span>
+        </div>
       </footer>
     </div>
   )
@@ -73,25 +93,45 @@ function LoginPage() {
 
 function NotFoundPage() {
   return (
-    <div className="standalone-page">
-      <header className="standalone-page__header">
-        <Link aria-label="PERLICA home" className="wordmark" to="/">
-          PERLICA
+    <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <header className="mx-auto flex min-h-[76px] w-full max-w-[1440px] items-center justify-between gap-5 border-b border-[var(--border-subtle)] px-6 sm:px-14">
+        <Link
+          aria-label="PERLICA home"
+          className="inline-flex min-h-11 items-center gap-2 font-[var(--font-pixel)] text-xl font-bold tracking-wider text-[var(--text-primary)] no-underline"
+          to="/"
+        >
+          <span aria-hidden="true" className="inline-block size-3 bg-[#0099FF]" />
+          <span>PERLICA</span>
         </Link>
         <nav aria-label="Main navigation">
-          <Link to="/">Home</Link>
+          <Link
+            className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--text-secondary)] no-underline hover:text-[#006BB8]"
+            to="/"
+          >
+            Home
+          </Link>
         </nav>
       </header>
-      <main className="login-page__content">
-        <p className="section-kicker">Page not found</p>
-        <h1>This address is not in the workspace.</h1>
-        <Link className={buttonStyles('primary')} to="/">
-          Return to PERLICA
-        </Link>
+      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-6 py-12">
+        <p className="m-0 mb-2 font-[var(--font-mono)] text-xs font-medium text-[#006BB8]">
+          Page not found
+        </p>
+        <h1 className="m-0 text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+          This address is not in the workspace.
+        </h1>
+        <div className="mt-6">
+          <Link className={buttonStyles('primary')} to="/">
+            Return to PERLICA
+          </Link>
+        </div>
       </main>
-      <footer className="standalone-page__footer">
-        <span className="wordmark wordmark--small">PERLICA</span>
-        <span>Workspace preview</span>
+      <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <div className="mx-auto flex min-h-14 w-full max-w-[1440px] items-center justify-between gap-4 px-6 text-xs text-[var(--text-secondary)] sm:px-14">
+          <span className="font-[var(--font-pixel)] text-sm font-bold tracking-wider text-[var(--text-primary)]">
+            PERLICA
+          </span>
+          <span>Workspace preview</span>
+        </div>
       </footer>
     </div>
   )
@@ -120,10 +160,7 @@ function AppRoutes() {
 
   return (
     <Routes>
-      <Route
-        element={<LandingPage theme={theme} toggleTheme={toggleTheme} />}
-        path="/"
-      />
+      <Route element={<LandingPage />} path="/" />
       <Route element={<LoginPage />} path="/login" />
       <Route
         element={

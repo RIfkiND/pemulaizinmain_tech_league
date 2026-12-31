@@ -126,6 +126,13 @@ VITE_DEMO_MODE=true
 ## 5. THE "ANTI-AI SLOP" UI/UX MANIFESTO (CRITICAL)
 
 > [!IMPORTANT]
+> **Single Source of Truth for Frontend Styling (`perlica_design.md`):**
+> `perlica_design.md` ("Pixel Market" design system) is the **canonical single source of truth** for all frontend UI styling, layout, typography (`Plus Jakarta Sans` + `tabular-nums`, `IBM Plex Mono`, `Pixelify Sans`), spacing, color tokens, component states, and responsive layout rules, superseding earlier `zinc`/`Inter` palette notes below where they differ.
+> - Legacy `frontend/src/App.css` MUST be deprecated and removed from `frontend/`.
+> - Global styles MUST be configured in `frontend/src/index.css` (or `globals.css`) and Tailwind CSS theme tokens mapped directly to `perlica_design.md` rather than ad-hoc CSS files.
+> - Every new UI view or component added in future tasks MUST reference `perlica_design.md` and MUST NOT reintroduce `App.css`.
+
+> [!IMPORTANT]
 > **Notice for `FE-1` & `FE-2` AI Coders:** This repo enforces `antislop` via `AGENTS.md`. Every Frontend prompt below begins with `"Use antislop during for this session."` so `antislop` activates cleanly in `during` mode. Follow every hard ban and financial UI standard below.
 
 ### 5.1. Color, Gradients & Atmospheric Restraint

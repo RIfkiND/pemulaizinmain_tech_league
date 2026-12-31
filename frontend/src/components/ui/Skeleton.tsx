@@ -13,7 +13,10 @@ export function Skeleton({
   return (
     <div
       aria-label={label}
-      className={cn('skeleton', className)}
+      className={cn(
+        'min-h-12 w-full animate-pulse rounded-lg border border-[var(--pixel-mist)] bg-[var(--color-primary-soft)]',
+        className,
+      )}
       role="status"
       {...props}
     >

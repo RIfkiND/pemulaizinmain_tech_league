@@ -375,6 +375,27 @@ def make_data_engineer_node(
                 metadata={"action_id": str(action["id"]), "action_type": "approve_ledger"},
             )
 
+        # Verify cleaned + duplicate totals against parseable source row totals (plan.md Section 3)
+        source_total = Decimal("0.00")
+        for orig in raw_rows:
+            raw_val = orig.get("raw_amount") if orig.get("raw_amount") is not None else orig.get("amount")
+            parsed_val = parse_currency_idr(raw_val)
+            if parsed_val is not None and parsed_val > Decimal("0.00"):
+                source_total += parsed_val
+        cleaned_and_dup_total = sum(
+            (Decimal(str(tx["amount"])) for tx in [*cleaned, *duplicates]),
+            Decimal("0.00"),
+        )
+        ambiguous_parseable_total = Decimal("0.00")
+        for item in ambiguous:
+            row_val = item["row"].get("raw_amount")
+            if row_val is None:
+                row_val = item["row"].get("amount")
+            parsed_amb = parse_currency_idr(row_val)
+            if parsed_amb is not None and parsed_amb > Decimal("0.00"):
+                ambiguous_parseable_total += parsed_amb
+        totals_reconciled = (cleaned_and_dup_total + ambiguous_parseable_total) == source_total
+
         trace_broker.emit(
             run_id=run_id,
             agent="data_engineer",
@@ -388,6 +409,9 @@ def make_data_engineer_node(
                 "ambiguous": len(ambiguous),
                 "duplicates": len(duplicates),
                 "retries_used": retry_count,
+                "source_total_idr": str(source_total),
+                "cleaned_total_idr": str(cleaned_and_dup_total),
+                "totals_reconciled": totals_reconciled,
             },
         )
 

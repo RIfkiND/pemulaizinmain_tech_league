@@ -1,7 +1,7 @@
 # Implementation Plan: PERLICA Core Platform
 
 **Branch**: `001-perlica-core-platform` | **Date**: 2026-12-30 | **Spec**: [spec.md](./spec.md)  
-**Input**: Feature specification from `specs/001-perlica-core-platform/spec.md`, grounded in `PRD_PERLICA.md`, `plan.md`, `backend/be-plan.md`, `docs/init.sql`, and `.specify/memory/constitution.md` (v2.0.0).
+**Input**: Feature specification from `specs/001-perlica-core-platform/spec.md`, grounded in `PRD_PERLICA.md`, `perlica_design.md` (frontend design system single source of truth), `plan.md`, `backend/be-plan.md`, `docs/init.sql`, and `.specify/memory/constitution.md` (v2.1.0).
 
 ## Summary
 
@@ -30,7 +30,7 @@ Build the PERLICA MVP inside the existing separated monorepo (`backend/` + `fron
 | **I. Zero-Hallucination Math** | No LLM arithmetic in text; `Decimal`/`numeric(15,2)` only; isolated 5s Python runner; Gemini primary + Groq fallback | PASS | PASS | `finance_math.py`, `cleaning.py`, `sandbox.py` (AST + `python -I` + 5s timeout), `llm/client.py` |
 | **II. Mandatory HITL & Atomic Approval** | No direct agent writes to `ledger`/`cashflow_insights`; `pending_actions` (`WAITING_APPROVAL`); atomic `approve_action`/`reject_action` RPCs; JWT-only `reviewer_id`; immutable `audit_logs` | PASS | PASS | Migration `0004` (`FOR UPDATE`, `debit == credit`), `0006` (append-only triggers), `governance/router.py` |
 | **III. Strict Role Boundaries & Phase-Stop** | 4-role Exclusive/Restricted folder ownership (`PRD_PERLICA.md` Section 7.2); stop after requested Phase/Role; PR-only merges to `main` | PASS | PASS | Project Structure below maps every file strictly to `BE`, `FE`, `DB`, or `QA` zones |
-| **IV. Mandatory Verification & Anti-AI Slop** | `ruff check .` + `pytest` (`backend/`); `npm run lint` + `npm run build` + Section 5.8 (`frontend/`); `AGENTS.md` `antislop` rules | PASS | PASS | Documented in `quickstart.md` and enforced per phase |
+| **IV. Mandatory Verification & Design System (`perlica_design.md`)** | `ruff check .` + `pytest` (`backend/`); `npm run lint` + `npm run build` (`frontend/`); `perlica_design.md` single source of truth; `App.css` removed; `AGENTS.md` `antislop` rules | PASS | PASS | `perlica_design.md` tokens active in `frontend/src/index.css`, `frontend/src/App.css` removed, enforced per phase |
 | **V. Bounded Self-Healing, SSE & MVP Scope** | Max 3 self-healing retries; zero fabrication on `ambiguous`; SSE trace with secret redaction; synthetic data only; 512 MB RAM safe | PASS | PASS | `upload_batches` (`CHECK 0..3`), `v_monthly_category_totals`, `trace/` broker + secret tests |
 
 **Gate Result:** ALL PASS (zero violations; Complexity Tracking table empty).
@@ -118,9 +118,11 @@ backend/
 
 frontend/
 ├── package.json                     # [QA kickoff] React 19, Vite 8, Tailwind v4, Recharts, Lucide, Router v7
+├── public/
+│   └── pixel-skyline.svg            # [QA] Repeatable pixel skyline tile from perlica_design.md Section 10
 ├── src/
-│   ├── index.css                    # [QA] Tailwind v4 zinc Light/Dark tokens + Inter/JetBrains Mono
-│   ├── App.tsx                      # [FE] Router v7 routes + RoleGuard
+│   ├── index.css                    # [QA] Global styles + Tailwind v4 theme tokens mapped directly to perlica_design.md (NO App.css or ad-hoc CSS files)
+│   ├── App.tsx                      # [FE] Router v7 routes + RoleGuard (must NOT import App.css)
 │   ├── types/contracts.ts           # [QA] Strict shared TS contracts (zero any)
 │   ├── mocks/perlicaMocks.ts        # [QA] Realistic Indonesian MSME mock dataset
 │   ├── lib/                         # [QA] apiClient.ts, supabaseClient.ts, formatters.ts
@@ -140,7 +142,7 @@ docs/
 
 ## Execution Roadmap (6 Parallel Phases)
 
-1. **Phase 1 — Cleanup, Foundation, Contracts & Design System:** `BE` strips legacy `BERSAMA` code and bootstraps FastAPI + `pyproject.toml`; `DB` replaces MySQL `init.sql` with `0001_init_perlica_schema.sql` + Docker Postgres; `QA` installs frontend packages, creates `contracts.ts`, `perlicaMocks.ts`, `apiClient.ts`, and `ui/`+`shared/` primitives; `FE` builds monochromatic `zinc` App Shell, Light/Dark toggle, and Router skeleton.
+1. **Phase 1 — Cleanup, Foundation, Contracts & Design System:** `BE` strips legacy `BERSAMA` code and bootstraps FastAPI + `pyproject.toml`; `DB` replaces MySQL `init.sql` with `0001_init_perlica_schema.sql` + Docker Postgres; `QA` installs frontend packages, maps `frontend/src/index.css` & Tailwind v4 theme tokens directly to `perlica_design.md` (with `public/pixel-skyline.svg`), creates `contracts.ts`, `perlicaMocks.ts`, `apiClient.ts`, and `ui/`+`shared/` primitives; `FE` deprecates and removes `frontend/src/App.css`, builds the `perlica_design.md`-compliant App Shell, and wires the Router skeleton.
 2. **Phase 2 — RLS, Supabase Auth JWT/RBAC & Login:** `DB` ships `0002_rls_and_rbac_helpers.sql`; `BE` implements `get_current_user`, `require_roles`, and `/api/v1/auth/me`; `FE` builds `/login` (with 1-click demo persona login) + `RoleGuard`; `QA` builds `seed_users.py` and JWT/RBAC/RLS tests.
 3. **Phase 3 — Raw Ingestion & Autonomous Self-Healing Data Engineer:** `DB` ships `0003_upload_batches_and_memory_lookup.sql`; `BE` builds Gemini/Groq `llm/client.py`, `/transactions/upload`, and LangGraph `data_engineer.py` (3-retry cap, Indonesian Rupiah/date parser, duplicate & memory check); `FE` builds `/transactions` upload + Before/After preview; `QA` builds 6-month `seed_demo.py`, 3 messy CSVs, and cleaning unit tests.
 4. **Phase 4 — Atomic HITL Approval Gate, Double-Entry Ledger & Episodic Memory:** `DB` ships `0004_atomic_approval_functions.sql`; `BE` builds `/agent/actions`, `/approve/{id}`, `/reject/{id}`, `/ledger`, `/episodic-memory`, `/audit-logs`; `FE` builds `/approvals`, `/ledger` (with real CSV export), and `/audit`; `QA` tests double-approval race conditions, unbalanced journal rejection, RBAC `403`, and Episodic Memory reuse.
