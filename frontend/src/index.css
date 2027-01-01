@@ -149,6 +149,13 @@ a[aria-disabled="true"] {
   font-variant-numeric: tabular-nums;
 }
 
+.page-content {
+  display: grid;
+  gap: 1.5rem;
+  width: min(100%, 1080px);
+  margin: 0 auto;
+}
+
 /* Checkerboard dithering, for backgrounds and section edges */
 .pixel-dither {
   background-image: repeating-conic-gradient(var(--pixel-mist) 0 25%, transparent 0 50%);

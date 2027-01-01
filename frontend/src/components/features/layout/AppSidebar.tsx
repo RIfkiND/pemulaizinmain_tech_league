@@ -23,13 +23,13 @@ interface NavigationItem {
 }
 
 const navigationItems: NavigationItem[] = [
-  { label: 'Overview', path: '/overview', icon: LayoutDashboard, roles: ['owner', 'accountant', 'approver', 'viewer'] },
-  { label: 'Transactions', path: '/transactions', icon: ReceiptText, roles: ['owner', 'accountant', 'viewer'] },
-  { label: 'AI operations', path: '/ai-ops', icon: CircleDot, roles: ['owner', 'accountant'] },
-  { label: 'What-if', path: '/what-if', icon: SlidersHorizontal, roles: ['owner', 'accountant'] },
-  { label: 'Approvals', path: '/approvals', icon: CheckCheck, roles: ['owner', 'approver'] },
-  { label: 'Ledger', path: '/ledger', icon: BookOpen, roles: ['owner', 'accountant', 'approver', 'viewer'] },
-  { label: 'Audit', path: '/audit', icon: ClipboardList, roles: ['owner', 'accountant', 'approver', 'viewer'] },
+  { label: 'Overview', path: '/overview', icon: LayoutDashboard, roles: ['owner', 'ops_manager', 'finance_staff'] },
+  { label: 'Transactions', path: '/transactions', icon: ReceiptText, roles: ['owner', 'ops_manager', 'finance_staff', 'field_staff'] },
+  { label: 'AI operations', path: '/ai-ops', icon: CircleDot, roles: ['owner', 'ops_manager', 'finance_staff'] },
+  { label: 'What-if', path: '/what-if', icon: SlidersHorizontal, roles: ['owner', 'ops_manager', 'finance_staff'] },
+  { label: 'Approvals', path: '/approvals', icon: CheckCheck, roles: ['owner', 'ops_manager', 'finance_staff'] },
+  { label: 'Ledger', path: '/ledger', icon: BookOpen, roles: ['owner', 'ops_manager', 'finance_staff'] },
+  { label: 'Audit', path: '/audit', icon: ClipboardList, roles: ['owner', 'ops_manager', 'finance_staff'] },
   { label: 'Settings', path: '/settings', icon: Settings, roles: ['owner'] },
 ]
 

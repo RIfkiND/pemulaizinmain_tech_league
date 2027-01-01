@@ -9,6 +9,8 @@ interface WorkspaceLayoutProps {
   role?: UserRole
   theme: Theme
   onToggleTheme: () => void
+  userEmail?: string | null
+  onSignOut?: () => void
   children?: ReactNode
 }
 
@@ -16,6 +18,8 @@ export function WorkspaceLayout({
   role = 'owner',
   theme,
   onToggleTheme,
+  userEmail,
+  onSignOut,
   children,
 }: WorkspaceLayoutProps) {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -77,8 +81,10 @@ export function WorkspaceLayout({
           menuButtonRef={menuButtonRef}
           menuOpen={menuOpen}
           onOpenMenu={() => (menuOpen ? closeMenu() : setMenuOpen(true))}
+          onSignOut={onSignOut}
           onToggleTheme={onToggleTheme}
           theme={theme}
+          userEmail={userEmail}
         />
         <main className="mx-auto w-full max-w-[1440px] flex-1 px-5 py-8 sm:px-10 sm:py-10">
           {children ?? <Outlet />}
