@@ -1,110 +1,53 @@
 -- =============================================================================
--- PERLICA — Migration 0003: Row Level Security (RLS) & Atomic Approval RPCs
--- Fixes #5 & #10 from plan.md:
---   - Enables RLS on all core PERLICA tables (backend service_role writes financial data)
---   - Atomic approve_action(p_action_id, p_reviewer_id, p_resolution) & reject_action(...)
---     with FOR UPDATE row locking, owner/ops_manager check, exact debit = credit check,
---     and immutable audit_logs recording (using actual columns, never missing approved_by).
---   - Restricted EXECUTE exclusively to service_role.
+-- PERLICA — Migration 0004: Atomic Approval RPCs & No Auto-Role on Signup
+-- Depends on:
+--   0001_init_perlica_schema.sql
+--   0002_ai_providers.sql
+--   0003_rls_and_rbac_helpers.sql
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
--- 1. RBAC Helper Functions (SECURITY DEFINER with locked search_path)
+-- 1. Update auth.users signup trigger: sync public.users ONLY (NEVER auto-assign role)
+--    New OAuth users start with zero rows in public.user_roles and see
+--    "Your account is waiting for access" until an owner/admin assigns a role.
 -- -----------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION public.has_any_role(p_roles text[])
-RETURNS boolean
-LANGUAGE sql
-STABLE
+CREATE OR REPLACE FUNCTION public.handle_new_auth_user()
+RETURNS trigger
+LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT EXISTS (
-    SELECT 1
-    FROM public.user_roles ur
-    WHERE ur.user_id = auth.uid()
-      AND ur.role_code = ANY(p_roles)
+DECLARE
+  v_full_name varchar(100);
+  v_email varchar(150);
+BEGIN
+  v_email := COALESCE(NEW.email, NEW.id::text || '@unknown.local');
+  v_full_name := LEFT(
+    COALESCE(
+      NULLIF(trim(NEW.raw_user_meta_data ->> 'full_name'), ''),
+      NULLIF(trim(NEW.raw_user_meta_data ->> 'name'), ''),
+      NULLIF(split_part(v_email, '@', 1), ''),
+      'PERLICA User'
+    ),
+    100
   );
+
+  INSERT INTO public.users (id, full_name, email)
+  VALUES (NEW.id, v_full_name, LEFT(v_email, 150))
+  ON CONFLICT (id) DO UPDATE SET
+    full_name = CASE
+      WHEN trim(public.users.full_name) = '' THEN EXCLUDED.full_name
+      ELSE public.users.full_name
+    END,
+    email = EXCLUDED.email,
+    updated_at = now();
+
+  RETURN NEW;
+END;
 $$;
 
-REVOKE ALL ON FUNCTION public.has_any_role(text[]) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.has_any_role(text[]) TO authenticated, service_role;
-
 -- -----------------------------------------------------------------------------
--- 2. Enable Row Level Security on Every Core Table
--- -----------------------------------------------------------------------------
-ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.roles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.user_roles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.ledger ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.cashflow_insights ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.pending_actions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.episodic_memory ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
-
--- Users & Roles read policies
-DROP POLICY IF EXISTS users_select_self_or_mgmt ON public.users;
-CREATE POLICY users_select_self_or_mgmt ON public.users
-  FOR SELECT TO authenticated
-  USING (id = auth.uid() OR public.has_any_role(ARRAY['owner', 'ops_manager', 'finance_staff']));
-
-DROP POLICY IF EXISTS roles_select_all_auth ON public.roles;
-CREATE POLICY roles_select_all_auth ON public.roles
-  FOR SELECT TO authenticated
-  USING (true);
-
-DROP POLICY IF EXISTS user_roles_select_self_or_owner ON public.user_roles;
-CREATE POLICY user_roles_select_self_or_owner ON public.user_roles
-  FOR SELECT TO authenticated
-  USING (user_id = auth.uid() OR public.has_any_role(ARRAY['owner', 'ops_manager']));
-
--- Transactions: field_staff sees own uploads only; owner/ops_manager/finance_staff see all
-DROP POLICY IF EXISTS transactions_select_rbac ON public.transactions;
-CREATE POLICY transactions_select_rbac ON public.transactions
-  FOR SELECT TO authenticated
-  USING (
-    uploaded_by = auth.uid()
-    OR public.has_any_role(ARRAY['owner', 'ops_manager', 'finance_staff'])
-  );
-
--- Financial & Governance tables: read-only for owner/ops_manager/finance_staff; writes via service_role only
-DROP POLICY IF EXISTS ledger_select_rbac ON public.ledger;
-CREATE POLICY ledger_select_rbac ON public.ledger
-  FOR SELECT TO authenticated
-  USING (public.has_any_role(ARRAY['owner', 'ops_manager', 'finance_staff']));
-
-DROP POLICY IF EXISTS cashflow_insights_select_rbac ON public.cashflow_insights;
-CREATE POLICY cashflow_insights_select_rbac ON public.cashflow_insights
-  FOR SELECT TO authenticated
-  USING (public.has_any_role(ARRAY['owner', 'ops_manager', 'finance_staff']));
-
-DROP POLICY IF EXISTS pending_actions_select_rbac ON public.pending_actions;
-CREATE POLICY pending_actions_select_rbac ON public.pending_actions
-  FOR SELECT TO authenticated
-  USING (public.has_any_role(ARRAY['owner', 'ops_manager', 'finance_staff']));
-
-DROP POLICY IF EXISTS episodic_memory_select_rbac ON public.episodic_memory;
-CREATE POLICY episodic_memory_select_rbac ON public.episodic_memory
-  FOR SELECT TO authenticated
-  USING (public.has_any_role(ARRAY['owner', 'ops_manager', 'finance_staff']));
-
-DROP POLICY IF EXISTS audit_logs_select_rbac ON public.audit_logs;
-CREATE POLICY audit_logs_select_rbac ON public.audit_logs
-  FOR SELECT TO authenticated
-  USING (public.has_any_role(ARRAY['owner', 'ops_manager', 'finance_staff']));
-
--- Revoke direct client writes on financial & governance tables (backend service_role writes only)
-REVOKE INSERT, UPDATE, DELETE ON TABLE
-  public.transactions,
-  public.ledger,
-  public.cashflow_insights,
-  public.pending_actions,
-  public.episodic_memory,
-  public.audit_logs
-FROM anon, authenticated;
-
--- -----------------------------------------------------------------------------
--- 3. Atomic Approval & Rejection Functions (service_role EXECUTE only)
+-- 2. Atomic Approval & Rejection Functions (service_role EXECUTE only)
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.approve_action(
   p_action_id uuid,

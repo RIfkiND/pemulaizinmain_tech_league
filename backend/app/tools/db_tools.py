@@ -115,6 +115,14 @@ class DBBackend(Protocol):
 
     async def list_ledger_entries(self) -> list[dict[str, Any]]: ...
 
+    async def list_audit_logs(
+        self,
+        *,
+        actor_type: str | None = None,
+        event_name: str | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]: ...
+
 
 def _json_safe(obj: Any) -> Any:
     if isinstance(obj, Decimal):
@@ -421,6 +429,31 @@ class PostgresDBBackend:
         )
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(sql)
+        return [dict(r) for r in rows]
+
+    async def list_audit_logs(
+        self,
+        *,
+        actor_type: str | None = None,
+        event_name: str | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if actor_type:
+            params.append(actor_type)
+            clauses.append(f"actor_type = ${len(params)}")
+        if event_name:
+            params.append(event_name)
+            clauses.append(f"event_name = ${len(params)}")
+        params.append(limit)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        sql = (
+            "SELECT id, action_id, actor_type, actor_id, agent_name, event_name, details, created_at "
+            f"FROM public.audit_logs {where} ORDER BY created_at DESC LIMIT ${len(params)}"
+        )
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(sql, *params)
         return [dict(r) for r in rows]
 
 
@@ -751,6 +784,20 @@ class InMemoryDBBackend:
 
     async def list_ledger_entries(self) -> list[dict[str, Any]]:
         return list(self.ledger)
+
+    async def list_audit_logs(
+        self,
+        *,
+        actor_type: str | None = None,
+        event_name: str | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        items = list(self.audit_logs)
+        if actor_type:
+            items = [e for e in items if e.get("actor_type") == actor_type]
+        if event_name:
+            items = [e for e in items if e.get("event_name") == event_name]
+        return list(reversed(items))[:limit]
 
 
 class PerlicaDBTools:

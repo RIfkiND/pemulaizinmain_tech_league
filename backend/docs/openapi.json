@@ -27,6 +27,33 @@
         }
       }
     },
+    "/api/v1/auth/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Get Auth Me",
+        "description": "Return the authenticated user's profile, assigned RBAC roles, and permission flags.",
+        "operationId": "get_auth_me_api_v1_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_UserProfileOut_"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/transactions/upload": {
       "post": {
         "tags": [
@@ -260,6 +287,171 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponse_ActionDecisionResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transactions": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "List Transactions",
+        "description": "List transactions (field_staff sees own uploads only; owner/ops_manager/finance_staff see all).",
+        "operationId": "list_transactions_api_v1_transactions_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_list_dict_str__Any___"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/episodic-memory": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "List Episodic Memory",
+        "description": "List learned episodic memory keyword -> category rules (owner, ops_manager, finance_staff).",
+        "operationId": "list_episodic_memory_api_v1_episodic_memory_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_list_dict_str__Any___"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/audit-logs": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "List Audit Logs",
+        "description": "List chronological immutable audit logs (owner, ops_manager, finance_staff).",
+        "operationId": "list_audit_logs_api_v1_audit_logs_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "actor_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Actor Type"
+            }
+          },
+          {
+            "name": "event_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Event Name"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_list_dict_str__Any___"
                 }
               }
             }
@@ -1419,6 +1611,28 @@
         ],
         "title": "ApiResponse[TransactionUploadResponse]"
       },
+      "ApiResponse_UserProfileOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "$ref": "#/components/schemas/UserProfileOut"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponse[UserProfileOut]"
+      },
       "ApiResponse_WhatIfResponse_": {
         "properties": {
           "success": {
@@ -1813,6 +2027,35 @@
         ],
         "title": "HealthStatus"
       },
+      "PermissionsSummary": {
+        "properties": {
+          "can_upload": {
+            "type": "boolean",
+            "title": "Can Upload"
+          },
+          "can_view_ledger": {
+            "type": "boolean",
+            "title": "Can View Ledger"
+          },
+          "can_run_agents": {
+            "type": "boolean",
+            "title": "Can Run Agents"
+          },
+          "can_approve": {
+            "type": "boolean",
+            "title": "Can Approve"
+          }
+        },
+        "type": "object",
+        "required": [
+          "can_upload",
+          "can_view_ledger",
+          "can_run_agents",
+          "can_approve"
+        ],
+        "title": "PermissionsSummary",
+        "description": "Computed capability flags derived from assigned RBAC roles."
+      },
       "PlanRequest": {
         "properties": {
           "instruction": {
@@ -1963,6 +2206,79 @@
           "transaction_ids"
         ],
         "title": "TransactionUploadResponse"
+      },
+      "UserProfileOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "full_name": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Full Name"
+          },
+          "primary_role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "owner",
+                  "ops_manager",
+                  "finance_staff",
+                  "field_staff"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Role"
+          },
+          "roles": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "owner",
+                "ops_manager",
+                "finance_staff",
+                "field_staff"
+              ]
+            },
+            "type": "array",
+            "title": "Roles"
+          },
+          "permissions": {
+            "$ref": "#/components/schemas/PermissionsSummary"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "full_name",
+          "roles",
+          "permissions",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "UserProfileOut",
+        "description": "Serialized user profile returned by GET /api/v1/auth/me."
       },
       "ValidationError": {
         "properties": {

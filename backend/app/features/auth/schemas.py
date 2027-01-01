@@ -25,10 +25,9 @@ APPROVAL_ROLES: frozenset[RoleCode] = frozenset({"owner", "ops_manager"})
 
 
 def sort_roles(roles: Sequence[RoleCode]) -> list[RoleCode]:
-    """Deduplicate and order roles from highest privilege to lowest."""
+    """Deduplicate and order roles from highest privilege to lowest (empty if unassigned)."""
     unique = set(roles)
-    ordered = [role for role in ROLE_PRIORITY if role in unique]
-    return ordered or ["field_staff"]
+    return [role for role in ROLE_PRIORITY if role in unique]
 
 
 class PermissionsSummary(BaseModel):
@@ -61,9 +60,9 @@ class AuthenticatedUser(BaseModel):
     claims: dict[str, Any] = Field(default_factory=dict)
 
     @property
-    def primary_role(self) -> RoleCode:
+    def primary_role(self) -> RoleCode | None:
         ordered = sort_roles(self.roles)
-        return ordered[0]
+        return ordered[0] if ordered else None
 
     def has_any_role(self, *allowed: RoleCode) -> bool:
         allowed_set = set(allowed)
@@ -78,7 +77,7 @@ class UserProfileOut(BaseModel):
     id: UUID
     email: str
     full_name: str = Field(max_length=100)
-    primary_role: RoleCode
+    primary_role: RoleCode | None = None
     roles: list[RoleCode]
     permissions: PermissionsSummary
     created_at: datetime

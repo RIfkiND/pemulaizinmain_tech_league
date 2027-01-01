@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse
 
 from app.agents.graph import PerlicaOrchestrator
+from app.agents.llm import PerlicaLLMClient, PostgresAIProviderRepository
 from app.agents.state import TraceBroker
 from app.config import Database, Settings
 from app.errors import BadRequest, NotFound, PolicyDenied, Unauthorized
@@ -111,13 +112,16 @@ def get_orchestrator(request: Request) -> PerlicaOrchestrator:
 
     if db is not None and db.pool is not None:
         db_tools = PerlicaDBTools(PostgresDBBackend(db.pool))
+        llm_client = PerlicaLLMClient(settings, provider_repo=PostgresAIProviderRepository(db))
     else:
         log.warning("agents.using_in_memory_db_backend", reason="database_pool_not_connected")
         db_tools = PerlicaDBTools(InMemoryDBBackend())
+        llm_client = PerlicaLLMClient(settings)
 
     orchestrator = PerlicaOrchestrator(
         settings=settings,
         db_tools=db_tools,
+        llm=llm_client,
         trace_broker=trace_broker,
     )
     request.app.state.orchestrator = orchestrator
@@ -245,6 +249,54 @@ async def reject_action(
         ),
         meta=_meta(request),
     )
+
+
+@router.get("/transactions", response_model=ApiResponse[list[dict[str, Any]]])
+async def list_transactions(
+    request: Request,
+    user: CurrentUser,
+    orchestrator: OrchestratorDep,
+    status: Annotated[str | None, Query()] = None,
+) -> ApiResponse[list[dict[str, Any]]]:
+    """List transactions (field_staff sees own uploads only; owner/ops_manager/finance_staff see all)."""
+    _check_role(user, UPLOAD_ALLOWED_ROLES)
+    statuses = (status,) if status else None
+    rows = await orchestrator.db_tools.backend.fetch_transactions(statuses=statuses)
+    app_role = str(user.claims.get("app_role") or user.claims.get("user_role") or "")
+    if app_role == "field_staff":
+        rows = [r for r in rows if str(r.get("uploaded_by")) == str(user.user_id)]
+    return ApiResponse(success=True, data=rows, meta=_meta(request))
+
+
+@router.get("/episodic-memory", response_model=ApiResponse[list[dict[str, Any]]])
+async def list_episodic_memory(
+    request: Request,
+    user: CurrentUser,
+    orchestrator: OrchestratorDep,
+) -> ApiResponse[list[dict[str, Any]]]:
+    """List learned episodic memory keyword -> category rules (owner, ops_manager, finance_staff)."""
+    _check_role(user, ANALYSIS_ALLOWED_ROLES)
+    rules = await orchestrator.db_tools.backend.fetch_episodic_memory()
+    return ApiResponse(success=True, data=rules, meta=_meta(request))
+
+
+@router.get("/audit-logs", response_model=ApiResponse[list[dict[str, Any]]])
+async def list_audit_logs(
+    request: Request,
+    user: CurrentUser,
+    orchestrator: OrchestratorDep,
+    actor_type: Annotated[str | None, Query()] = None,
+    event_name: Annotated[str | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+) -> ApiResponse[list[dict[str, Any]]]:
+    """List chronological immutable audit logs (owner, ops_manager, finance_staff)."""
+    _check_role(user, ANALYSIS_ALLOWED_ROLES)
+    logs = await orchestrator.db_tools.backend.list_audit_logs(
+        actor_type=actor_type,
+        event_name=event_name,
+        limit=limit,
+    )
+    return ApiResponse(success=True, data=logs, meta=_meta(request))
 
 
 @router.get("/ledger", response_model=ApiResponse[list[dict[str, Any]]])
