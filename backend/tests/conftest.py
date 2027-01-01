@@ -48,6 +48,7 @@ def auth_jwt_secret() -> str:
 @pytest.fixture
 def auth_settings(auth_jwt_secret: str) -> Settings:
     return Settings(
+        _env_file=None,
         app_env="test",
         log_format="console",
         supabase_jwt_secret=SecretStr(auth_jwt_secret),

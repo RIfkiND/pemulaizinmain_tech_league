@@ -64,7 +64,7 @@ def _extract_claim_roles(claims: dict[str, Any]) -> list[RoleCode]:
             if val in VALID_ROLE_CODES:
                 found.append(cast(RoleCode, val))
 
-    return sort_roles(found) if found else ["field_staff"]
+    return sort_roles(found)
 
 
 class AuthRepository(Protocol):
@@ -111,7 +111,7 @@ class PostgresAuthRepository:
             if r["role_code"] in VALID_ROLE_CODES
         ]
 
-        if user_row is not None and roles:
+        if user_row is not None:
             return StoredUserRecord(
                 user_id=user_row["id"],
                 email=user_row["email"],
@@ -121,7 +121,7 @@ class PostgresAuthRepository:
                 updated_at=user_row["updated_at"],
             )
 
-        # Idempotent fallback sync when auth trigger has not run yet
+        # Sync profile row in public.users ONLY — NEVER auto-assign a role
         email = _extract_email(user_id, claims)
         full_name = _extract_full_name(email, claims)
 
@@ -142,14 +142,6 @@ class PostgresAuthRepository:
                 user_id,
                 full_name,
                 email,
-            )
-            await conn.execute(
-                """
-                INSERT INTO public.user_roles (user_id, role_code)
-                VALUES ($1, 'field_staff')
-                ON CONFLICT (user_id, role_code) DO NOTHING
-                """,
-                user_id,
             )
             synced_role_rows = await conn.fetch(
                 """

@@ -13,12 +13,19 @@ import { Table } from '../../ui/Table'
 interface ApprovalsQueueSectionProps {
   initialActions: PendingAction[]
   initialRules: EpisodicRule[]
+  canApprove?: boolean
+  isLoading?: boolean
+  onApprove?: (id: string) => Promise<void>
+  onReject?: (id: string) => Promise<void>
+  onReload?: () => Promise<void>
 }
 
 const ACTION_TYPE_LABELS: Record<string, string> = {
   approve_ledger: 'Approve ledger',
+  post_ledger: 'Post ledger',
   clarify_transaction: 'Clarify transaction',
   policy_recommendation: 'Policy recommendation',
+  budget_recommendation: 'Budget recommendation',
 }
 
 const STATUS_BADGE_MAP: Record<PendingAction['status'], { label: string; tone: BadgeTone }> = {
@@ -30,12 +37,25 @@ const STATUS_BADGE_MAP: Record<PendingAction['status'], { label: string; tone: B
 export function ApprovalsQueueSection({
   initialActions,
   initialRules,
+  canApprove = true,
+  isLoading = false,
+  onApprove,
+  onReject,
+  onReload,
 }: ApprovalsQueueSectionProps) {
-  const [actions, setActions] = useState<PendingAction[]>(initialActions)
-  const [rules, setRules] = useState<EpisodicRule[]>(initialRules)
+  const [overrides, setOverrides] = useState<Record<string, 'approved' | 'rejected'>>({})
   const [statusFilter, setStatusFilter] = useState<'all' | PendingAction['status']>('all')
-  const [isLoading, setIsLoading] = useState(false)
+  const [busyId, setBusyId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  const actions = useMemo(
+    () =>
+      initialActions.map((item) =>
+        overrides[item.id] ? { ...item, status: overrides[item.id] } : item,
+      ),
+    [initialActions, overrides],
+  )
+  const rules = initialRules
 
   const filteredActions = useMemo(() => {
     if (statusFilter === 'all') return actions
@@ -47,31 +67,21 @@ export function ApprovalsQueueSection({
     [actions],
   )
 
-  function updateActionStatus(id: string, nextStatus: 'approved' | 'rejected'): void {
+  async function handleDecision(id: string, nextStatus: 'approved' | 'rejected'): Promise<void> {
     setError(null)
-    setActions((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, status: nextStatus } : item)),
-    )
-  }
-
-  function toggleRule(id: string): void {
-    setRules((prev) =>
-      prev.map((rule) =>
-        rule.id === id
-          ? { ...rule, enabled: !rule.enabled, updatedAt: new Date().toISOString() }
-          : rule,
-      ),
-    )
-  }
-
-  function handleReloadQueue(): void {
-    setError(null)
-    setIsLoading(true)
-    window.setTimeout(() => {
-      setActions(initialActions)
-      setRules(initialRules)
-      setIsLoading(false)
-    }, 300)
+    setBusyId(id)
+    try {
+      if (nextStatus === 'approved' && onApprove) {
+        await onApprove(id)
+      } else if (nextStatus === 'rejected' && onReject) {
+        await onReject(id)
+      }
+      setOverrides((prev) => ({ ...prev, [id]: nextStatus }))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Approval action failed.')
+    } finally {
+      setBusyId(null)
+    }
   }
 
   return (
@@ -92,9 +102,11 @@ export function ApprovalsQueueSection({
             <option value="rejected">Rejected</option>
           </Select>
         </div>
-        <Button onClick={handleReloadQueue} variant="secondary">
-          Reset demo queue
-        </Button>
+        {onReload && (
+          <Button onClick={() => void onReload()} variant="secondary">
+            Refresh queue
+          </Button>
+        )}
       </div>
 
       {error && (
@@ -152,6 +164,7 @@ export function ApprovalsQueueSection({
                 <tbody>
                   {filteredActions.map((item) => {
                     const statusMeta = STATUS_BADGE_MAP[item.status]
+                    const isItemBusy = busyId === item.id
                     return (
                       <tr key={item.id}>
                         <td>
@@ -169,22 +182,32 @@ export function ApprovalsQueueSection({
                         </td>
                         <td>
                           {item.status === 'pending' ? (
-                            <div className="flex flex-wrap gap-2">
-                              <Button
-                                onClick={() => updateActionStatus(item.id, 'approved')}
-                                variant="primary"
-                              >
-                                Approve
-                              </Button>
-                              <Button
-                                onClick={() => updateActionStatus(item.id, 'rejected')}
-                                variant="quiet"
-                              >
-                                Reject
-                              </Button>
-                            </div>
+                            canApprove ? (
+                              <div className="flex flex-wrap gap-2">
+                                <Button
+                                  disabled={isItemBusy}
+                                  onClick={() => void handleDecision(item.id, 'approved')}
+                                  variant="primary"
+                                >
+                                  {isItemBusy ? 'Saving...' : 'Approve'}
+                                </Button>
+                                <Button
+                                  disabled={isItemBusy}
+                                  onClick={() => void handleDecision(item.id, 'rejected')}
+                                  variant="quiet"
+                                >
+                                  Reject
+                                </Button>
+                              </div>
+                            ) : (
+                              <span className="text-xs text-[var(--text-muted)]">
+                                Owner / Ops Manager required
+                              </span>
+                            )
                           ) : (
-                            <span className="text-xs text-[var(--text-muted)]">Decision recorded</span>
+                            <span className="text-xs text-[var(--text-muted)]">
+                              Decision recorded
+                            </span>
                           )}
                         </td>
                       </tr>
@@ -206,41 +229,40 @@ export function ApprovalsQueueSection({
                 </p>
               </div>
               <Badge tone="neutral">
-                <span className="tabular-nums">
-                  {rules.filter((rule) => rule.enabled).length} of {rules.length} active
-                </span>
+                <span className="tabular-nums">{rules.length} active</span>
               </Badge>
             </div>
-            <Table caption="Episodic governance rules">
-              <thead>
-                <tr>
-                  <th scope="col">Rule Description</th>
-                  <th scope="col">Source Action</th>
-                  <th scope="col">State</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rules.map((rule) => (
-                  <tr key={rule.id}>
-                    <td className="text-sm text-[var(--text-primary)]">{rule.description}</td>
-                    <td className="font-mono text-xs text-[var(--text-secondary)]">
-                      {rule.sourceActionId}
-                    </td>
-                    <td>
-                      <Badge tone={rule.enabled ? 'positive' : 'neutral'}>
-                        {rule.enabled ? 'Enabled' : 'Paused'}
-                      </Badge>
-                    </td>
-                    <td>
-                      <Button onClick={() => toggleRule(rule.id)} variant="secondary">
-                        {rule.enabled ? 'Pause rule' : 'Enable rule'}
-                      </Button>
-                    </td>
+            {rules.length === 0 ? (
+              <EmptyState
+                description="Confirmed transaction rules saved by reviewers appear here and are reused automatically."
+                title="No episodic rules yet"
+              />
+            ) : (
+              <Table caption="Episodic governance rules">
+                <thead>
+                  <tr>
+                    <th scope="col">Rule Description</th>
+                    <th scope="col">Source</th>
+                    <th scope="col">State</th>
                   </tr>
-                ))}
-              </tbody>
-            </Table>
+                </thead>
+                <tbody>
+                  {rules.map((rule) => (
+                    <tr key={rule.id}>
+                      <td className="text-sm text-[var(--text-primary)]">{rule.description}</td>
+                      <td className="font-mono text-xs text-[var(--text-secondary)]">
+                        {rule.sourceActionId}
+                      </td>
+                      <td>
+                        <Badge tone={rule.enabled ? 'positive' : 'neutral'}>
+                          {rule.enabled ? 'Enabled' : 'Paused'}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            )}
           </Card>
         </>
       )}

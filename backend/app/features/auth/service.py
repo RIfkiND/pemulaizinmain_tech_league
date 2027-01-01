@@ -57,7 +57,7 @@ class AuthService:
             id=record.user_id,
             email=record.email,
             full_name=record.full_name,
-            primary_role=record.roles[0],
+            primary_role=record.roles[0] if record.roles else None,
             roles=record.roles,
             permissions=permissions,
             created_at=record.created_at,

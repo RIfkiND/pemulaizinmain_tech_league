@@ -87,3 +87,33 @@ class EpisodicMemoryRuleResponse(BaseModel):
     source_action_id: str | None = None
     created_by: str | None = None
     created_at: str | None = None
+
+
+class TransactionUploadResponse(BaseModel):
+    upload_batch_id: str
+    source_file: str
+    row_count: int
+    status: str = "raw"
+    transaction_ids: list[str]
+
+
+class ApproveActionRequest(BaseModel):
+    """Optional clarification resolution; reviewer identity is NEVER accepted from request body."""
+
+    assigned_category: str | None = Field(default=None, max_length=100)
+    transaction_type: str | None = Field(default=None, max_length=15)
+    keyword: str | None = Field(default=None, max_length=100)
+    save_to_memory: bool = False
+    rule_description: str | None = Field(default=None, max_length=500)
+
+
+class RejectActionRequest(BaseModel):
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class ActionDecisionResponse(BaseModel):
+    action_id: str
+    action_type: str
+    status: str
+    journal_id: str | None = None
+

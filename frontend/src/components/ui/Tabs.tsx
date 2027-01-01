@@ -32,13 +32,22 @@ export function Tabs({ items, label, className }: TabsProps) {
   }
 
   return (
-    <div className={cn('tabs', className)}>
-      <div aria-label={label} className="tabs__list" role="tablist">
+    <div className={cn('min-w-0', className)}>
+      <div
+        aria-label={label}
+        className="flex gap-1.5 overflow-x-auto border-b border-[var(--border-subtle)]"
+        role="tablist"
+      >
         {items.map((item, index) => (
           <button
             aria-controls={`${id}-panel-${index}`}
             aria-selected={activeIndex === index}
-            className="tabs__tab"
+            className={cn(
+              'min-h-11 whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm transition-[color,background-color,border-color] duration-150',
+              activeIndex === index
+                ? 'border-[var(--pixel-blue)] font-semibold text-[var(--color-link)]'
+                : 'border-transparent text-[var(--text-secondary)] hover:bg-[var(--color-primary-soft)] hover:text-[var(--text-primary)]',
+            )}
             id={`${id}-tab-${index}`}
             key={item.label}
             onClick={() => setActiveIndex(index)}
@@ -53,7 +62,7 @@ export function Tabs({ items, label, className }: TabsProps) {
       </div>
       <section
         aria-labelledby={`${id}-tab-${activeIndex}`}
-        className="tabs__panel"
+        className="py-5"
         id={`${id}-panel-${activeIndex}`}
         role="tabpanel"
         tabIndex={0}

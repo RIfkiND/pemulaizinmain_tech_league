@@ -1,13 +1,9 @@
 <!--
 Sync Impact Report
-- Version change: 1.0.0 -> 2.0.0
+- Version change: 2.0.0 -> 2.1.0
 - Modified principles:
-  - I. Zero-Hallucination Math & Deterministic Execution (NON-NEGOTIABLE) -> expanded with Decimal/pandas mandate, numeric(15,2) ban on float, and updated Gemini/Groq env-configured models
-  - II. Mandatory Human-in-the-Loop (HITL) & Zero Unauthorized Writes (NON-NEGOTIABLE) -> II. Mandatory Human-in-the-Loop (HITL) & Atomic Approval Governance (NON-NEGOTIABLE) (updated to atomic DB functions approve_action/reject_action with JWT-only reviewer identity and owner/ops_manager RBAC)
-  - III. Bounded Self-Healing Data Treatment & Episodic Memory -> consolidated into V. Bounded Self-Healing, Glass-Box Observability & MVP Discipline; replaced by III. Strict Role Boundaries & Phase-Scoped Execution (NON-NEGOTIABLE)
-  - IV. Glass-Box Observability & Auditable Multi-Agent Orchestration -> consolidated into V; replaced by IV. Mandatory Verification Gates & Anti-AI Slop UI Discipline (NON-NEGOTIABLE)
-  - V. MVP Simplicity & Competition Sprint Discipline -> V. Bounded Self-Healing, Glass-Box Observability & MVP Discipline
-- Added sections: None (updated existing Architecture & Technology Stack and Development Workflow & Quality Gates to match PRD_PERLICA.md and AGENTS.md)
+  - IV. Mandatory Verification Gates & Anti-AI Slop UI Discipline (NON-NEGOTIABLE) -> enforced `perlica_design.md` as the single source of truth for all frontend UI styling, layout, typography, spacing, and color tokens; deprecated and banned `frontend/src/App.css` and ad-hoc CSS files in favor of `frontend/src/index.css` + Tailwind CSS theme tokens mapped directly to `perlica_design.md`.
+- Added sections: None
 - Removed sections: None
 - Follow-up TODOs: None
 -->
@@ -48,7 +44,9 @@ Sync Impact Report
 
 - After completing any **Backend, DB, or QA-Backend** task, agents and engineers MUST run `ruff check .` and `pytest` inside `backend/` and ensure 100% pass before stopping or opening a PR.
 - After completing any **Frontend or QA-UI** task, agents and engineers MUST run `npm run lint` and `npm run build` (`tsc -b && vite build`) inside `frontend/` and verify every item in the **Pre-Flight Self-Audit Checklist (`PRD_PERLICA.md` Section 5.8)**.
-- Any task touching UI, web pages, user-facing copy, or code comments MUST follow the `antislop` rules in `AGENTS.md`: load the workspace-local `.agents/skills/antislop*/SKILL.md` skills directly, resolve `during`/`after` mode in strict order (explicit session instruction -> global preference -> ask), and enforce the monochromatic `zinc` palette, `tabular-nums` on all financial/code values, 4 Mandatory UI States (*Ideal, Skeleton Loading, Empty State, Error State*), zero emojis/em dashes, zero `any` types, zero `transition-all`, and zero placebo controls.
+- Any task touching UI, web pages, user-facing copy, or code comments MUST follow the `antislop` rules in `AGENTS.md` (loading `.agents/skills/antislop*/SKILL.md` and resolving `during`/`after` mode) AND MUST enforce **`perlica_design.md` as the single source of truth** for all frontend styling, layout, typography (`Plus Jakarta Sans` with `tabular-nums`, `IBM Plex Mono`, `Pixelify Sans`), spacing, color tokens, pixel-usage boundaries, component states, and responsive layout rules.
+- Default/legacy `frontend/src/App.css` styles MUST be deprecated and removed from `frontend/`. Global styles MUST be configured in `frontend/src/index.css` (or `globals.css`) and Tailwind CSS theme tokens mapped directly to `perlica_design.md` rather than ad-hoc CSS files. Future UI views and components MUST reference `perlica_design.md` and MUST NOT reintroduce `App.css`.
+- All frontend data screens MUST still implement the 4 Mandatory UI States (*Ideal, Skeleton Loading, Empty State, Error State*), `tabular-nums` on all financial/code values, visible focus outlines, zero emojis/em dashes in business UI copy, zero `any` types, and zero placebo controls.
 - Tasks with no UI, copy, interface, or comment surface MUST NOT load `antislop` or ask the mode question.
 - **Rationale**: Automated build/lint/test gates combined with strict UI hygiene guarantee production-ready, accessible, hallucination-free deliverables on every phase increment.
 
@@ -89,4 +87,4 @@ Sync Impact Report
   - `PATCH`: Clarifications, wording improvements, or non-semantic refinements.
 - **Compliance Review**: All pull requests, specification plans, and phase completions MUST verify compliance with Principles I–V. Any temporary deviation MUST be explicitly justified in the feature plan's Complexity Tracking table.
 
-**Version**: 2.0.0 | **Ratified**: 2026-12-29 | **Last Amended**: 2026-12-30
+**Version**: 2.1.0 | **Ratified**: 2026-12-29 | **Last Amended**: 2026-12-31

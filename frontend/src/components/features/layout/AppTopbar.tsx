@@ -1,4 +1,4 @@
-import { Menu, Moon, Sun } from 'lucide-react'
+import { LogOut, Menu, Moon, Sun } from 'lucide-react'
 import type { RefObject } from 'react'
 import { Button } from '../../ui/Button'
 import type { Theme } from '../../../hooks/useTheme'
@@ -9,6 +9,8 @@ interface AppTopbarProps {
   onToggleTheme: () => void
   onOpenMenu: () => void
   menuOpen: boolean
+  userEmail?: string | null
+  onSignOut?: () => void
 }
 
 export function AppTopbar({
@@ -17,16 +19,18 @@ export function AppTopbar({
   onToggleTheme,
   onOpenMenu,
   menuOpen,
+  userEmail,
+  onSignOut,
 }: AppTopbarProps) {
   const ThemeIcon = theme === 'light' ? Moon : Sun
 
   return (
-    <header className="app-topbar">
+    <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/95 px-5 backdrop-blur-xs sm:px-8">
       <Button
         aria-controls="workspace-navigation"
         aria-expanded={menuOpen}
         aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-        className="icon-button app-topbar__menu"
+        className="px-3 lg:hidden"
         onClick={onOpenMenu}
         ref={menuButtonRef}
         variant="quiet"
@@ -34,19 +38,34 @@ export function AppTopbar({
         <Menu aria-hidden="true" size={19} />
         <span>Menu</span>
       </Button>
-      <p className="app-topbar__context">PERLICA workspace</p>
-      <Button
-        aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
-        aria-pressed={theme === 'dark'}
-        className="icon-button"
-        onClick={onToggleTheme}
-        variant="quiet"
-      >
-        <ThemeIcon aria-hidden="true" size={18} />
-        <span className="app-topbar__theme-label">
-          {theme === 'light' ? 'Dark mode' : 'Light mode'}
-        </span>
-      </Button>
+      <p className="m-0 mr-auto truncate text-sm font-medium text-[var(--text-secondary)]">
+        {userEmail ? `PERLICA · ${userEmail}` : 'PERLICA workspace'}
+      </p>
+      <div className="flex items-center gap-1.5">
+        <Button
+          aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+          aria-pressed={theme === 'dark'}
+          className="px-3"
+          onClick={onToggleTheme}
+          variant="quiet"
+        >
+          <ThemeIcon aria-hidden="true" size={18} />
+          <span className="hidden text-xs font-semibold sm:inline">
+            {theme === 'light' ? 'Dark mode' : 'Light mode'}
+          </span>
+        </Button>
+        {onSignOut && (
+          <Button
+            aria-label="Sign out"
+            className="px-3"
+            onClick={onSignOut}
+            variant="quiet"
+          >
+            <LogOut aria-hidden="true" size={17} />
+            <span className="hidden text-xs font-semibold sm:inline">Sign out</span>
+          </Button>
+        )}
+      </div>
     </header>
   )
 }

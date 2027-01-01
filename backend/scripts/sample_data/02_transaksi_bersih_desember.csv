@@ -1,0 +1,4 @@
+transaction_date,transaction_type,category,description,raw_amount
+2026-12-10,income,Penjualan Grosir,Setoran Rute Banyumas Utara Desember,46000000.00
+2026-12-15,expense,BBM & Transportasi,Lonjakan Solar & Servis Armada Desember,16000000.00
+2026-12-25,expense,Gaji Staf,Gaji Tim Distribusi Desember,20000000.00

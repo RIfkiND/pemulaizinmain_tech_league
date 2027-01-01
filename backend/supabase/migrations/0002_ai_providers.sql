@@ -101,9 +101,9 @@ INSERT INTO public.ai_providers (
 VALUES
   (
     'gemini-primary',
-    'Google Gemini 2.5 Flash',
+    'Google Gemini 3.5 Flash-Lite',
     'gemini',
-    'gemini-2.5-flash',
+    'gemini-3.5-flash-lite',
     NULL,
     'GEMINI_API_KEY',
     10,
@@ -112,9 +112,9 @@ VALUES
   ),
   (
     'groq-fallback',
-    'Groq Llama 3.3 70B',
+    'Groq OpenAI GPT-OSS 120B',
     'groq',
-    'llama-3.3-70b-versatile',
+    'openai/gpt-oss-120b',
     NULL,
     'GROQ_API_KEY',
     20,

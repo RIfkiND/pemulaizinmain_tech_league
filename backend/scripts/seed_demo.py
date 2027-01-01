@@ -78,9 +78,7 @@ def load_sample_csv(csv_path: Path) -> list[dict[str, str]]:
         headers = set(reader.fieldnames or [])
         missing = sorted(REQUIRED_CSV_COLUMNS - headers)
         if missing:
-            raise ValueError(
-                f"CSV '{csv_path.name}' is missing required columns: {', '.join(missing)}"
-            )
+            raise ValueError(f"CSV '{csv_path.name}' is missing required columns: {', '.join(missing)}")
         return [dict(row) for row in reader]
 
 
@@ -125,12 +123,24 @@ def build_demo_dataset() -> DemoDataset:
             date(2026, 7, 1),
             date(2026, 7, 31),
             [
-                (5, "income", "Wholesale Sales", "Wholesale staple invoice batch - Purwokerto Central", "68000000.00"),
+                (
+                    5,
+                    "income",
+                    "Wholesale Sales",
+                    "Wholesale staple invoice batch - Purwokerto Central",
+                    "68000000.00",
+                ),
                 (15, "income", "Route Collection", "North Banyumas field route collection", "42000000.00"),
                 (24, "income", "Route Collection", "Sokaraja & Ajibarang collector deposit", "25000000.00"),
                 (8, "expense", "Inventory Restock", "Warehouse primary goods restock", "78000000.00"),
                 (18, "expense", "Fleet Fuel & Logistics", "Monthly diesel & route logistics", "11500000.00"),
-                (26, "expense", "Warehouse Operations", "Warehouse handling & packaging supplies", "8500000.00"),
+                (
+                    26,
+                    "expense",
+                    "Warehouse Operations",
+                    "Warehouse handling & packaging supplies",
+                    "8500000.00",
+                ),
                 (29, "expense", "Utilities & Admin", "Office electricity, internet & admin", "4000000.00"),
             ],
         ),
@@ -139,12 +149,24 @@ def build_demo_dataset() -> DemoDataset:
             date(2026, 8, 1),
             date(2026, 8, 31),
             [
-                (6, "income", "Wholesale Sales", "Wholesale staple invoice batch - Purwokerto Central", "72500000.00"),
+                (
+                    6,
+                    "income",
+                    "Wholesale Sales",
+                    "Wholesale staple invoice batch - Purwokerto Central",
+                    "72500000.00",
+                ),
                 (15, "income", "Route Collection", "North Banyumas field route collection", "44500000.00"),
                 (25, "income", "Route Collection", "Sokaraja & Ajibarang collector deposit", "26000000.00"),
                 (9, "expense", "Inventory Restock", "Warehouse primary goods restock", "81500000.00"),
                 (19, "expense", "Fleet Fuel & Logistics", "Monthly diesel & route logistics", "12000000.00"),
-                (26, "expense", "Warehouse Operations", "Warehouse handling & packaging supplies", "8800000.00"),
+                (
+                    26,
+                    "expense",
+                    "Warehouse Operations",
+                    "Warehouse handling & packaging supplies",
+                    "8800000.00",
+                ),
                 (29, "expense", "Utilities & Admin", "Office electricity, internet & admin", "4100000.00"),
             ],
         ),
@@ -153,12 +175,24 @@ def build_demo_dataset() -> DemoDataset:
             date(2026, 9, 1),
             date(2026, 9, 30),
             [
-                (5, "income", "Wholesale Sales", "Wholesale staple invoice batch - Purwokerto Central", "77000000.00"),
+                (
+                    5,
+                    "income",
+                    "Wholesale Sales",
+                    "Wholesale staple invoice batch - Purwokerto Central",
+                    "77000000.00",
+                ),
                 (14, "income", "Route Collection", "North Banyumas field route collection", "46500000.00"),
                 (24, "income", "Route Collection", "Sokaraja & Ajibarang collector deposit", "28500000.00"),
                 (8, "expense", "Inventory Restock", "Warehouse primary goods restock", "85500000.00"),
                 (18, "expense", "Fleet Fuel & Logistics", "Monthly diesel & route logistics", "12400000.00"),
-                (25, "expense", "Warehouse Operations", "Warehouse handling & packaging supplies", "9100000.00"),
+                (
+                    25,
+                    "expense",
+                    "Warehouse Operations",
+                    "Warehouse handling & packaging supplies",
+                    "9100000.00",
+                ),
                 (28, "expense", "Utilities & Admin", "Office electricity, internet & admin", "4200000.00"),
             ],
         ),
@@ -167,12 +201,24 @@ def build_demo_dataset() -> DemoDataset:
             date(2026, 10, 1),
             date(2026, 10, 31),
             [
-                (6, "income", "Wholesale Sales", "Wholesale staple invoice batch - Purwokerto Central", "82000000.00"),
+                (
+                    6,
+                    "income",
+                    "Wholesale Sales",
+                    "Wholesale staple invoice batch - Purwokerto Central",
+                    "82000000.00",
+                ),
                 (15, "income", "Route Collection", "North Banyumas field route collection", "49000000.00"),
                 (25, "income", "Route Collection", "Sokaraja & Ajibarang collector deposit", "30000000.00"),
                 (9, "expense", "Inventory Restock", "Warehouse primary goods restock", "89500000.00"),
                 (19, "expense", "Fleet Fuel & Logistics", "Monthly diesel & route logistics", "12800000.00"),
-                (26, "expense", "Warehouse Operations", "Warehouse handling & packaging supplies", "9400000.00"),
+                (
+                    26,
+                    "expense",
+                    "Warehouse Operations",
+                    "Warehouse handling & packaging supplies",
+                    "9400000.00",
+                ),
                 (29, "expense", "Utilities & Admin", "Office electricity, internet & admin", "4300000.00"),
             ],
         ),
@@ -181,12 +227,24 @@ def build_demo_dataset() -> DemoDataset:
             date(2026, 11, 1),
             date(2026, 11, 30),
             [
-                (5, "income", "Wholesale Sales", "Wholesale staple invoice batch - Purwokerto Central", "88000000.00"),
+                (
+                    5,
+                    "income",
+                    "Wholesale Sales",
+                    "Wholesale staple invoice batch - Purwokerto Central",
+                    "88000000.00",
+                ),
                 (14, "income", "Route Collection", "North Banyumas field route collection", "52000000.00"),
                 (24, "income", "Route Collection", "Sokaraja & Ajibarang collector deposit", "32000000.00"),
                 (8, "expense", "Inventory Restock", "Warehouse primary goods restock", "94000000.00"),
                 (18, "expense", "Fleet Fuel & Logistics", "Monthly diesel & route logistics", "13200000.00"),
-                (25, "expense", "Warehouse Operations", "Warehouse handling & packaging supplies", "9800000.00"),
+                (
+                    25,
+                    "expense",
+                    "Warehouse Operations",
+                    "Warehouse handling & packaging supplies",
+                    "9800000.00",
+                ),
                 (28, "expense", "Utilities & Admin", "Office electricity, internet & admin", "4500000.00"),
             ],
         ),
@@ -195,13 +253,43 @@ def build_demo_dataset() -> DemoDataset:
             date(2026, 12, 1),
             date(2026, 12, 31),
             [
-                (5, "income", "Wholesale Sales", "Wholesale staple invoice batch - Purwokerto Central", "86000000.00"),
-                (14, "income", "Route Collection", "North Banyumas field route collection (rainy season drop)", "39500000.00"),
+                (
+                    5,
+                    "income",
+                    "Wholesale Sales",
+                    "Wholesale staple invoice batch - Purwokerto Central",
+                    "86000000.00",
+                ),
+                (
+                    14,
+                    "income",
+                    "Route Collection",
+                    "North Banyumas field route collection (rainy season drop)",
+                    "39500000.00",
+                ),
                 (23, "income", "Route Collection", "Sokaraja & Ajibarang collector deposit", "31000000.00"),
                 (8, "expense", "Inventory Restock", "Warehouse primary goods restock", "93500000.00"),
-                (17, "expense", "Fleet Fuel & Logistics", "Inter-city diesel & detour logistics spike", "24800000.00"),
-                (24, "expense", "Warehouse Operations", "Year-end warehouse overtime & extra shift", "16900000.00"),
-                (27, "expense", "Fleet Maintenance", "Emergency brake & tire overhaul for box fleet", "5200000.00"),
+                (
+                    17,
+                    "expense",
+                    "Fleet Fuel & Logistics",
+                    "Inter-city diesel & detour logistics spike",
+                    "24800000.00",
+                ),
+                (
+                    24,
+                    "expense",
+                    "Warehouse Operations",
+                    "Year-end warehouse overtime & extra shift",
+                    "16900000.00",
+                ),
+                (
+                    27,
+                    "expense",
+                    "Fleet Maintenance",
+                    "Emergency brake & tire overhaul for box fleet",
+                    "5200000.00",
+                ),
                 (29, "expense", "Utilities & Admin", "Office electricity, internet & admin", "4600000.00"),
             ],
         ),
@@ -574,8 +662,12 @@ def validate_demo_dataset(dataset: DemoDataset) -> dict[str, Any]:
         if totals["debit"] != totals["credit"] or totals["debit"] <= Decimal("0.00"):
             raise AssertionError(f"Unbalanced journal {jid}: {totals}")
 
-    total_debit = sum((line["amount"] for line in dataset.ledger_lines if line["entry_type"] == "debit"), Decimal("0.00"))
-    total_credit = sum((line["amount"] for line in dataset.ledger_lines if line["entry_type"] == "credit"), Decimal("0.00"))
+    total_debit = sum(
+        (line["amount"] for line in dataset.ledger_lines if line["entry_type"] == "debit"), Decimal("0.00")
+    )
+    total_credit = sum(
+        (line["amount"] for line in dataset.ledger_lines if line["entry_type"] == "credit"), Decimal("0.00")
+    )
     if total_debit != total_credit:
         raise AssertionError(f"Global ledger imbalance: debit={total_debit} credit={total_credit}")
 
@@ -687,10 +779,7 @@ async def seed_demo_data(database_url: str, dataset: DemoDataset) -> None:
                       account_code, account_name, entry_type, amount, category, notes, approved_by
                     )
                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-                    ON CONFLICT (journal_id, line_no) DO UPDATE SET
-                      amount = EXCLUDED.amount,
-                      account_code = EXCLUDED.account_code,
-                      account_name = EXCLUDED.account_name
+                    ON CONFLICT (journal_id, line_no) DO NOTHING
                     """,
                     line["id"],
                     line["journal_id"],
@@ -789,9 +878,7 @@ async def run(*, dry_run: bool = False, tokens_only: bool = False) -> None:
 
     settings = get_settings()
     secret = (
-        settings.supabase_jwt_secret.get_secret_value()
-        if settings.supabase_jwt_secret is not None
-        else ""
+        settings.supabase_jwt_secret.get_secret_value() if settings.supabase_jwt_secret is not None else ""
     )
     if not secret:
         raise SystemExit(
@@ -811,9 +898,7 @@ async def run(*, dry_run: bool = False, tokens_only: bool = False) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Seed 6-month PERLICA MSME dataset and demo RBAC users."
-    )
+    parser = argparse.ArgumentParser(description="Seed 6-month PERLICA MSME dataset and demo RBAC users.")
     parser.add_argument(
         "--dry-run",
         action="store_true",

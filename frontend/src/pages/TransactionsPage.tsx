@@ -1,159 +1,327 @@
-import { useState, type ChangeEvent } from 'react'
+import { useCallback, useEffect, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { EmptyState } from '../components/shared/EmptyState'
 import { ErrorBanner } from '../components/shared/ErrorBanner'
+import { MoneyCell } from '../components/shared/MoneyCell'
 import { PageHeader } from '../components/shared/PageHeader'
-import { Skeleton } from '../components/ui/Skeleton'
-import { Input } from '../components/ui/Input'
+import { StatusBadge } from '../components/shared/StatusBadge'
+import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
-import { buttonStyles } from '../lib/buttonStyles'
 import { Card } from '../components/ui/Card'
+import { Input } from '../components/ui/Input'
+import { Skeleton } from '../components/ui/Skeleton'
+import { Table } from '../components/ui/Table'
+import { useAuth } from '../hooks/authContext'
+import { buttonStyles } from '../lib/buttonStyles'
+import {
+  fetchTransactionsList,
+  runDataHealing,
+  uploadTransactionsFile,
+  type HealResponseData,
+  type UploadResponseData,
+} from '../lib/perlicaApi'
+import type { TransactionRow } from '../types/contracts'
 
-interface CsvPreview {
-  fileName: string
-  headers: string[]
-}
+function parseCsvRows(text: string): Array<Record<string, string>> {
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+  if (lines.length < 2) return []
 
-function readCsvHeaders(text: string): string[] {
-  let record = ''
-  let quoted = false
-  let index = 0
-
-  while (index < text.length) {
-    const character = text[index]
-    if (character === '"' && text[index + 1] === '"' && quoted) {
-      record += '""'
-      index += 2
-      continue
+  const splitLine = (line: string): string[] => {
+    const fields: string[] = []
+    let field = ''
+    let quoted = false
+    for (let i = 0; i < line.length; i += 1) {
+      const ch = line[i]
+      if (ch === '"' && line[i + 1] === '"' && quoted) {
+        field += '"'
+        i += 1
+      } else if (ch === '"') {
+        quoted = !quoted
+      } else if (ch === ',' && !quoted) {
+        fields.push(field.trim())
+        field = ''
+      } else {
+        field += ch
+      }
     }
-    if (character === '"') quoted = !quoted
-    if ((character === '\n' || character === '\r') && !quoted) break
-    record += character
-    index += 1
+    fields.push(field.trim())
+    return fields
   }
 
-  if (quoted) throw new Error('The CSV header has an unmatched quotation mark.')
-
-  const fields: string[] = []
-  let field = ''
-  quoted = false
-  for (let cursor = 0; cursor < record.length; cursor += 1) {
-    const character = record[cursor]
-    if (character === '"' && record[cursor + 1] === '"' && quoted) {
-      field += '"'
-      cursor += 1
-    } else if (character === '"') {
-      quoted = !quoted
-    } else if (character === ',' && !quoted) {
-      fields.push(field.trim())
-      field = ''
-    } else {
-      field += character
-    }
-  }
-  fields.push(field.trim())
-
-  return fields.filter(Boolean)
+  const headers = splitLine(lines[0])
+  return lines.slice(1).map((line) => {
+    const cols = splitLine(line)
+    const row: Record<string, string> = {}
+    headers.forEach((h, idx) => {
+      if (h) row[h] = cols[idx] ?? ''
+    })
+    return row
+  })
 }
 
 export function TransactionsPage() {
-  const [preview, setPreview] = useState<CsvPreview | null>(null)
-  const [isReading, setIsReading] = useState(false)
+  const { getAccessToken } = useAuth()
+  const [transactions, setTransactions] = useState<TransactionRow[]>([])
+  const [isLoadingList, setIsLoadingList] = useState(true)
+  const [isUploading, setIsUploading] = useState(false)
+  const [isHealing, setIsHealing] = useState(false)
+  const [uploadResult, setUploadResult] = useState<UploadResponseData | null>(null)
+  const [lastParsedRows, setLastParsedRows] = useState<Array<Record<string, string>>>([])
+  const [healResult, setHealResult] = useState<HealResponseData | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [dataSource, setDataSource] = useState<'live' | 'offline'>('live')
+
+  const loadTransactions = useCallback(async () => {
+    setIsLoadingList(true)
+    try {
+      const rows = await fetchTransactionsList(getAccessToken)
+      setTransactions(rows)
+      setDataSource('live')
+    } catch {
+      setDataSource('offline')
+    } finally {
+      setIsLoadingList(false)
+    }
+  }, [getAccessToken])
+
+  useEffect(() => {
+    let active = true
+    async function init() {
+      try {
+        const rows = await fetchTransactionsList(getAccessToken)
+        if (!active) return
+        setTransactions(rows)
+        setDataSource('live')
+      } catch {
+        if (!active) return
+        setDataSource('offline')
+      } finally {
+        if (active) setIsLoadingList(false)
+      }
+    }
+    void init()
+    return () => {
+      active = false
+    }
+  }, [getAccessToken])
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>): Promise<void> {
     const file = event.currentTarget.files?.[0]
     if (!file) return
     event.currentTarget.value = ''
 
-    setError(null)
-    setPreview(null)
-    if (!file.name.toLowerCase().endsWith('.csv')) {
-      setError('Choose a CSV file to check its header row.')
+    const lower = file.name.toLowerCase()
+    if (!lower.endsWith('.csv') && !lower.endsWith('.xlsx')) {
+      setError('Only .csv and .xlsx files are supported.')
       return
     }
 
-    setIsReading(true)
+    setError(null)
+    setUploadResult(null)
+    setHealResult(null)
+    setIsUploading(true)
+
     try {
-      const text = await file.text()
-      const headers = readCsvHeaders(text)
-      if (headers.length === 0) {
-        setError('The selected file does not contain a readable header row.')
-        return
+      if (lower.endsWith('.csv')) {
+        const text = await file.text()
+        setLastParsedRows(parseCsvRows(text))
+      } else {
+        setLastParsedRows([])
       }
-      setPreview({ fileName: file.name, headers })
-    } catch (fileError) {
+
+      const uploaded = await uploadTransactionsFile(file, getAccessToken)
+      setUploadResult(uploaded)
+      await loadTransactions()
+    } catch (uploadErr) {
       setError(
-        fileError instanceof Error
-          ? fileError.message
-          : 'The selected file could not be read.',
+        uploadErr instanceof Error
+          ? uploadErr.message
+          : 'Could not upload the selected file.',
       )
     } finally {
-      setIsReading(false)
+      setIsUploading(false)
+    }
+  }
+
+  async function handleRunSelfHealing(): Promise<void> {
+    if (lastParsedRows.length === 0) return
+    setError(null)
+    setIsHealing(true)
+    try {
+      const healed = await runDataHealing(lastParsedRows, getAccessToken)
+      setHealResult(healed)
+      await loadTransactions()
+    } catch (healErr) {
+      setError(
+        healErr instanceof Error
+          ? healErr.message
+          : 'Self-healing agent could not process the uploaded rows.',
+      )
+    } finally {
+      setIsHealing(false)
     }
   }
 
   return (
     <div className="page-content">
       <PageHeader
-        description="Check a transaction file before connecting it to a governed import workflow."
+        actions={
+          <Link className={buttonStyles('secondary')} to="/approvals">
+            Open approval queue
+          </Link>
+        }
+        description="Upload messy CSV or Excel field records, preserve raw values, and trigger deterministic self-healing before human sign-off."
         eyebrow="Records"
         title="Transactions"
       />
-      <Card className="upload-card">
-        <div className="upload-card__intro">
-          <h2>Check a CSV header</h2>
-          <p>
-            This local preview reads only the first row. It does not upload, save, or
-            import the file.
-          </p>
+
+      <Card className="grid gap-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="m-0 text-base font-semibold text-[var(--text-primary)]">
+              Upload transaction batch (CSV / XLSX)
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm text-[var(--text-secondary)]">
+              Raw rows are stored unchanged in `raw_data` with status `raw`. Agents stage
+              cleaned postings and ambiguities into the Approval Inbox.
+            </p>
+          </div>
+          <Badge tone={dataSource === 'live' ? 'positive' : 'neutral'}>
+            {dataSource === 'live' ? 'Live backend' : 'Offline preview'}
+          </Badge>
         </div>
+
         <Input
-          accept=".csv,text/csv"
+          accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          disabled={isUploading}
           id="transaction-csv"
-          label="CSV file to check"
+          label="Transaction file (.csv or .xlsx)"
           name="transaction-csv"
-          onChange={handleFileChange}
+          onChange={(e) => void handleFileChange(e)}
           type="file"
         />
-        {isReading && <Skeleton className="upload-card__loading" label="Reading CSV file" />}
+
+        {isUploading && <Skeleton className="h-16 max-w-md" label="Uploading transaction batch" />}
+
         {error && (
           <ErrorBanner
             message={error}
             onDismiss={() => setError(null)}
-            title="File could not be checked"
+            title="Transaction workflow error"
           />
         )}
-        {preview ? (
-          <section aria-live="polite" className="csv-preview">
-            <div className="csv-preview__heading">
-              <div>
-                <p className="section-kicker">Local header check</p>
-                <h3>{preview.fileName}</h3>
-              </div>
-              <Button onClick={() => setPreview(null)} variant="quiet">
-                Clear preview
-              </Button>
+
+        {uploadResult && (
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[#BCE6FF] bg-[#F2FAFF] p-4">
+            <div className="space-y-1">
+              <p className="m-0 font-[var(--font-mono)] text-xs font-medium text-[#006BB8]">
+                Batch {uploadResult.upload_batch_id.slice(0, 8)} · {uploadResult.row_count} rows stored
+              </p>
+              <p className="m-0 text-sm font-semibold text-[var(--text-primary)]">
+                {uploadResult.source_file}
+              </p>
             </div>
-            <ul aria-label="CSV column names" className="csv-preview__headers">
-              {preview.headers.map((header, index) => (
-                <li key={`${header}-${index}`}>{header}</li>
-              ))}
-            </ul>
-          </section>
+            {lastParsedRows.length > 0 && (
+              <Button
+                disabled={isHealing}
+                onClick={() => void handleRunSelfHealing()}
+                variant="primary"
+              >
+                {isHealing ? 'Running Data Engineer...' : 'Run Self-Healing Agent'}
+              </Button>
+            )}
+          </div>
+        )}
+
+        {healResult && (
+          <div className="grid gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 sm:grid-cols-4">
+            <div>
+              <p className="m-0 text-xs text-[var(--text-muted)]">Cleaned</p>
+              <p className="m-0 mt-1 text-lg font-bold tabular-nums text-[var(--text-primary)]">
+                {healResult.cleaned_transactions.length}
+              </p>
+            </div>
+            <div>
+              <p className="m-0 text-xs text-[var(--text-muted)]">Ambiguous</p>
+              <p className="m-0 mt-1 text-lg font-bold tabular-nums text-[#B45309]">
+                {healResult.ambiguous_transactions.length}
+              </p>
+            </div>
+            <div>
+              <p className="m-0 text-xs text-[var(--text-muted)]">Duplicates</p>
+              <p className="m-0 mt-1 text-lg font-bold tabular-nums text-[var(--text-secondary)]">
+                {healResult.duplicate_transactions.length}
+              </p>
+            </div>
+            <div>
+              <p className="m-0 text-xs text-[var(--text-muted)]">Staged for approval</p>
+              <p className="m-0 mt-1 text-lg font-bold tabular-nums text-[#006BB8]">
+                {healResult.pending_actions.length}
+              </p>
+            </div>
+          </div>
+        )}
+      </Card>
+
+      <Card>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="m-0 text-base font-semibold text-[var(--text-primary)]">
+              Ingested Transactions
+            </h2>
+            <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
+              Showing persisted records from `GET /api/v1/transactions`.
+            </p>
+          </div>
+          <Button onClick={() => void loadTransactions()} variant="secondary">
+            Refresh
+          </Button>
+        </div>
+
+        {isLoadingList ? (
+          <Skeleton className="h-32" label="Loading transactions" />
+        ) : transactions.length === 0 ? (
+          <EmptyState
+            action={
+              <Link className={buttonStyles('secondary')} to="/ai-ops">
+                Open AI operations
+              </Link>
+            }
+            description="Upload a CSV/XLSX batch above to populate the raw transaction queue."
+            title="No transactions recorded yet"
+          />
         ) : (
-          !isReading &&
-          !error && (
-            <EmptyState
-              description="No transaction records are connected. Select a CSV to inspect its column names in this browser."
-              title="No transactions to review"
-              action={
-                <Link className={buttonStyles('secondary')} to="/ai-ops">
-                  View AI operations
-                </Link>
-              }
-            />
-          )
+          <Table caption="Persisted transactions">
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Description</th>
+                <th scope="col">Category</th>
+                <th scope="col">Source</th>
+                <th scope="col">Amount</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {transactions.map((tx) => (
+                <tr key={tx.id}>
+                  <td className="tabular-nums text-sm text-[var(--text-secondary)]">
+                    {tx.transactionDate}
+                  </td>
+                  <td className="text-sm text-[var(--text-primary)]">{tx.description}</td>
+                  <td className="text-sm text-[var(--text-secondary)]">{tx.category ?? '—'}</td>
+                  <td className="text-sm text-[var(--text-secondary)]">{tx.source}</td>
+                  <MoneyCell amount={tx.direction === 'expense' ? -tx.amount : tx.amount} />
+                  <td>
+                    <StatusBadge status={tx.status} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
         )}
       </Card>
     </div>

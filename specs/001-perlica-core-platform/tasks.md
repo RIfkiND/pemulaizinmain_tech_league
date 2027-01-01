@@ -2,7 +2,7 @@
 
 **Input**: Design documents from `specs/001-perlica-core-platform/`  
 **Prerequisites**: [plan.md](./plan.md), [spec.md](./spec.md), [research.md](./research.md), [data-model.md](./data-model.md), [contracts/api-and-sse.md](./contracts/api-and-sse.md), [quickstart.md](./quickstart.md)  
-**Governance**: `.specify/memory/constitution.md` (v2.0.0), `PRD_PERLICA.md` (Section 0, Section 5.8, Section 7.2, Section 9), `AGENTS.md`
+**Governance**: `.specify/memory/constitution.md` (v2.1.0), `perlica_design.md` (single source of truth for all frontend UI styling, layout, typography, spacing, and color tokens), `PRD_PERLICA.md` (Section 0, Section 5.8, Section 7.2, Section 9), `AGENTS.md`
 
 **Organization**: Tasks are organized strictly by the **6 Phases** and **4 Roles (`BE`, `FE`, `DB`, `QA`)** defined in `PRD_PERLICA.md` so all 4 engineers can execute in parallel with zero file conflicts. Each phase maps to prioritized user stories (`US1`–`US6`) and ends with mandatory verification commands.
 
@@ -17,7 +17,7 @@
 | Role | Exclusive Zone (ALLOWED) | Restricted Zone (MUST NOT Touch) |
 | :--- | :--- | :--- |
 | **`BE`** | `backend/app/**`, `backend/pyproject.toml`, `backend/Dockerfile`, `backend/.env.example` | `frontend/**`, `backend/supabase/migrations/**`, `backend/scripts/**` |
-| **`FE`** | `frontend/src/pages/**`, `frontend/src/components/features/**`, `frontend/src/hooks/**`, `frontend/src/App.tsx`, `frontend/src/App.css` | `backend/**`, `frontend/src/components/ui/**`, `frontend/src/mocks/**`, `frontend/src/types/contracts.ts` |
+| **`FE`** | `frontend/src/pages/**`, `frontend/src/components/features/**`, `frontend/src/hooks/**`, `frontend/src/App.tsx` *(legacy `frontend/src/App.css` is deprecated and MUST be removed, never reintroduced)* | `backend/**`, `frontend/src/components/ui/**`, `frontend/src/mocks/**`, `frontend/src/types/contracts.ts` |
 | **`DB`** | `backend/supabase/migrations/**`, `backend/supabase/local/**`, `backend/docker-compose.local.yml`, `docs/erd_notes.md` | `frontend/**`, `backend/app/**`, `backend/scripts/**` |
 | **`QA`** | `docs/contracts/**`, `frontend/package.json`, `frontend/vite.config.ts`, `frontend/src/index.css`, `frontend/src/types/contracts.ts`, `frontend/src/mocks/**`, `frontend/src/lib/**`, `frontend/src/components/ui/**`, `frontend/src/components/shared/**`, `backend/scripts/**`, `backend/tests/**` | `backend/supabase/migrations/**`, internal logic of `backend/app/**` |
 
@@ -39,15 +39,15 @@
 - [ ] T007 [P] Document ERD relationships and fixes from legacy `init.sql` in `docs/erd_notes.md`
 
 ### Role `QA` (`feat/qa-contracts-and-ui-primitives`) — *Use `antislop` during*
-- [ ] T008 [P] Install Tailwind CSS v4, `lucide-react`, `recharts`, `react-router-dom`, `@supabase/supabase-js`, `zod`, `react-hook-form`, `@hookform/resolvers`, `clsx`, `tailwind-merge` in `frontend/package.json` and configure `frontend/vite.config.ts` and `frontend/src/index.css` (`zinc` Light/Dark tokens, `Inter` + `JetBrains Mono`, `cursor: pointer`, targeted transitions)
+- [ ] T008 [P] Install Tailwind CSS v4, `lucide-react`, `recharts`, `react-router-dom`, `@supabase/supabase-js`, `zod`, `react-hook-form`, `@hookform/resolvers`, `clsx`, `tailwind-merge` in `frontend/package.json`; configure `frontend/vite.config.ts`, `frontend/public/pixel-skyline.svg`, and `frontend/src/index.css` mapping all CSS custom properties, utility classes (`.pixel-dither`, `.pixel-frame`, `.pixel-loader`, `.pixel-skyline`), typography (`Plus Jakarta Sans` + `tabular-nums`, `IBM Plex Mono`, `Pixelify Sans`), and Tailwind v4 `@theme` tokens directly to `perlica_design.md` (no ad-hoc CSS files)
 - [ ] T009 [P] Define strict TypeScript domain, API envelope, RFC 7807, and SSE contracts (zero `any`) in `frontend/src/types/contracts.ts` and publish endpoint reference in `docs/contracts/api_contract_v1.md`
 - [ ] T010 Create Indonesian currency/percentage/WIB date formatters in `frontend/src/lib/formatters.ts` and Bearer-authenticated fetch wrapper with `VITE_DEMO_MODE` toggle in `frontend/src/lib/apiClient.ts`
 - [ ] T011 [P] Create realistic Indonesian distribution MSME mock data (`"UD Berkah Jaya Distribusi"`, 4 role profiles, 6-month insights with December downturn, raw/cleaned/ambiguous rows, balanced journals, pending actions, episodic rules, audit logs, SSE trace events) in `frontend/src/mocks/perlicaMocks.ts`
-- [ ] T012 [P] Build Anti-AI Slop UI primitives in `frontend/src/components/ui/` (`Button`, `Card`, `Input`, `Select`, `Badge`, `Dialog`, `Tabs`, `Table`, `Skeleton`) and shared components in `frontend/src/components/shared/` (`PageHeader`, `StatusBadge`, `MoneyCell`, `EmptyState`, `ErrorBanner`)
+- [ ] T012 [P] Build UI primitives in `frontend/src/components/ui/` (`Button`, `Card`, `Input`, `Select`, `Badge`, `Dialog`, `Tabs`, `Table`, `Skeleton`) and shared components in `frontend/src/components/shared/` (`PageHeader`, `StatusBadge`, `MoneyCell`, `EmptyState`, `ErrorBanner`) strictly following `perlica_design.md` tokens, typography, component states, and responsive rules (no `App.css` or ad-hoc CSS files)
 
-### Role `FE` (`feat/fe-app-shell-and-overview`) — *Use `antislop` during*
-- [ ] T013 [P] Clear default Vite styles in `frontend/src/App.css` and implement `frontend/src/hooks/useTheme.ts` (persisted Light/Dark toggle) and `frontend/src/hooks/useDemoSession.ts` (4-role demo switcher backed by `perlicaMocks`)
-- [ ] T014 Build responsive monochromatic `zinc` App Shell in `frontend/src/components/features/layout/AppSidebar.tsx` (role-aware navigation + `tabular-nums` `WAITING_APPROVAL` counter) and `frontend/src/components/features/layout/AppTopbar.tsx` (`h-14`, `"UD Berkah Jaya Distribusi"`, role switcher, theme toggle, mobile drawer with zero overflow at 360px+)
+### Role `FE` (`feat/fe-app-shell-and-overview`) — *Reference `perlica_design.md` for all views/components; do NOT reintroduce `App.css`*
+- [x] T013 [P] Deprecate and delete legacy `frontend/src/App.css`, remove its import from `frontend/src/App.tsx`, and implement `frontend/src/hooks/useTheme.ts` and `frontend/src/hooks/useDemoSession.ts` (4-role demo switcher backed by `perlicaMocks`) *(App.css removed and migrated to `perlica_design.md` tokens in `frontend/src/index.css`)*
+- [ ] T014 Build responsive App Shell strictly following `perlica_design.md` in `frontend/src/components/features/layout/AppSidebar.tsx` (role-aware navigation + `tabular-nums` `WAITING_APPROVAL` counter) and `frontend/src/components/features/layout/AppTopbar.tsx` (`h-14`, `"UD Berkah Jaya Distribusi"`, role switcher, mobile drawer with zero overflow at 360px+)
 - [ ] T015 Wire real `react-router-dom` routes in `frontend/src/App.tsx` (`/overview`, `/transactions`, `/ai-ops`, `/approvals`, `/ledger`, `/audit`) with role-based *Access Restricted* guard and initial `frontend/src/pages/OverviewPage.tsx` (KPIs + 4 Mandatory UI States) and structured placeholder pages for `/transactions`, `/ai-ops`, `/approvals`, `/ledger`, `/audit`
 
 **Phase 1 Verification Commands**:

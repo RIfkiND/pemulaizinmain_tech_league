@@ -1,11 +1,15 @@
+import { AlertTriangle, CheckCircle2, Clock, XCircle } from 'lucide-react'
 import { Badge, type BadgeTone } from '../ui/Badge'
 import type { TransactionStatus } from '../../types/contracts'
 
-const statusLabels: Record<TransactionStatus, { label: string; tone: BadgeTone }> = {
-  processed: { label: 'Processed', tone: 'positive' },
-  needs_review: { label: 'Needs review', tone: 'warning' },
-  rejected: { label: 'Rejected', tone: 'critical' },
-  pending_approval: { label: 'Pending approval', tone: 'info' },
+const statusConfig: Record<
+  TransactionStatus,
+  { label: string; tone: BadgeTone; Icon: typeof CheckCircle2 }
+> = {
+  processed: { label: 'Processed', tone: 'positive', Icon: CheckCircle2 },
+  needs_review: { label: 'Needs review', tone: 'warning', Icon: AlertTriangle },
+  rejected: { label: 'Rejected', tone: 'critical', Icon: XCircle },
+  pending_approval: { label: 'Pending approval', tone: 'info', Icon: Clock },
 }
 
 interface StatusBadgeProps {
@@ -13,6 +17,11 @@ interface StatusBadgeProps {
 }
 
 export function StatusBadge({ status }: StatusBadgeProps) {
-  const { label, tone } = statusLabels[status]
-  return <Badge tone={tone}>{label}</Badge>
+  const { label, tone, Icon } = statusConfig[status]
+  return (
+    <Badge tone={tone}>
+      <Icon aria-hidden="true" size={13} strokeWidth={2.2} />
+      <span>{label}</span>
+    </Badge>
+  )
 }

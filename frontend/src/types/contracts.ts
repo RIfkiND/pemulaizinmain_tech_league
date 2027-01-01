@@ -1,4 +1,22 @@
-export type UserRole = 'owner' | 'accountant' | 'approver' | 'viewer'
+export type UserRole = 'owner' | 'ops_manager' | 'finance_staff' | 'field_staff'
+
+export interface AuthPermissions {
+  can_upload: boolean
+  can_view_ledger: boolean
+  can_run_agents: boolean
+  can_approve: boolean
+}
+
+export interface AuthProfile {
+  id: string
+  email: string
+  full_name: string
+  primary_role: UserRole | null
+  roles: UserRole[]
+  permissions: AuthPermissions
+  created_at: string
+  updated_at: string
+}
 
 export interface UserProfile {
   id: string

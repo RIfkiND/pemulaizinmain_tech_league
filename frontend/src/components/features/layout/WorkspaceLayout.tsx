@@ -9,6 +9,8 @@ interface WorkspaceLayoutProps {
   role?: UserRole
   theme: Theme
   onToggleTheme: () => void
+  userEmail?: string | null
+  onSignOut?: () => void
   children?: ReactNode
 }
 
@@ -16,6 +18,8 @@ export function WorkspaceLayout({
   role = 'owner',
   theme,
   onToggleTheme,
+  userEmail,
+  onSignOut,
   children,
 }: WorkspaceLayoutProps) {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -56,26 +60,39 @@ export function WorkspaceLayout({
 
   return (
     <div
-      className={`workspace${menuOpen ? ' workspace--menu-open' : ''}`}
+      className="grid min-h-screen grid-cols-1 bg-[var(--bg-canvas)] lg:grid-cols-[248px_minmax(0,1fr)]"
       onKeyDown={handleKeyDown}
     >
+      {menuOpen && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-30 bg-[#0B0D10]/50 lg:hidden"
+          onClick={closeMenu}
+        />
+      )}
       <AppSidebar
         onClose={closeMenu}
         onNavigate={closeMenu}
         open={menuOpen}
         role={role}
       />
-      <div className="workspace__column">
+      <div className="flex min-w-0 flex-col">
         <AppTopbar
           menuButtonRef={menuButtonRef}
           menuOpen={menuOpen}
           onOpenMenu={() => (menuOpen ? closeMenu() : setMenuOpen(true))}
+          onSignOut={onSignOut}
           onToggleTheme={onToggleTheme}
           theme={theme}
+          userEmail={userEmail}
         />
-        <main className="workspace__main">{children ?? <Outlet />}</main>
-        <footer className="workspace__footer">
-          <span className="wordmark wordmark--small">PERLICA</span>
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-5 py-8 sm:px-10 sm:py-10">
+          {children ?? <Outlet />}
+        </main>
+        <footer className="flex min-h-14 items-center justify-between gap-4 border-t border-[var(--border-subtle)] px-5 py-3 text-xs text-[var(--text-secondary)] sm:px-10">
+          <span className="font-[var(--font-pixel)] text-sm font-bold tracking-wider text-[var(--text-primary)]">
+            PERLICA
+          </span>
           <span>Workspace preview</span>
         </footer>
       </div>

@@ -24,12 +24,13 @@ TEST_JWT_SECRET = "perlica-test-jwt-secret-min-32-characters!!"
 
 def _test_settings() -> Settings:
     return Settings(
+        _env_file=None,
         app_env="test",
         supabase_jwt_secret=SecretStr(TEST_JWT_SECRET),
         gemini_api_key=SecretStr("SUPER_SECRET_GEMINI_KEY_12345"),
         groq_api_key=SecretStr("SUPER_SECRET_GROQ_KEY_67890"),
-        gemini_model="gemini-2.5-flash",
-        groq_model="llama-3.3-70b-versatile",
+        gemini_model="gemini-3.5-flash-lite",
+        groq_model="openai/gpt-oss-120b",
         self_heal_max_retries=3,
         sandbox_timeout_seconds=5.0,
     )
@@ -58,7 +59,7 @@ async def test_llm_fallback_gemini_to_groq_logs_warning() -> None:
         raise TimeoutError("Gemini 503 timeout")
 
     async def working_groq(system_prompt: str, user_prompt: str, model: str) -> str:
-        assert model == "llama-3.3-70b-versatile"
+        assert model == "openai/gpt-oss-120b"
         return "Analisis fallback dari Groq berhasil."
 
     client = PerlicaLLMClient(
@@ -68,7 +69,7 @@ async def test_llm_fallback_gemini_to_groq_logs_warning() -> None:
     )
     result = await client.generate(system_prompt="sys", user_prompt="usr")
     assert result.provider == "groq"
-    assert result.model == "llama-3.3-70b-versatile"
+    assert result.model == "openai/gpt-oss-120b"
     assert result.used_fallback is True
     assert "TimeoutError" in (result.fallback_reason or "")
 

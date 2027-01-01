@@ -1,19 +1,51 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CashflowOverviewSection } from '../components/features/analytics/CashflowOverviewSection'
 import { MoneyCell } from '../components/shared/MoneyCell'
 import { PageHeader } from '../components/shared/PageHeader'
 import { StatusBadge } from '../components/shared/StatusBadge'
+import { Badge } from '../components/ui/Badge'
 import { Card } from '../components/ui/Card'
 import { Table } from '../components/ui/Table'
+import { useAuth } from '../hooks/authContext'
 import { buttonStyles } from '../lib/buttonStyles'
+import { fetchCashflowInsightsList, fetchTransactionsList } from '../lib/perlicaApi'
 import {
-  cashflowInsights,
+  cashflowInsights as mockInsights,
   decemberCategoryDrivers,
-  sampleTransactions,
+  sampleTransactions as mockTransactions,
 } from '../mocks/perlicaMocks'
+import type { CashflowInsight, TransactionRow } from '../types/contracts'
 
 export function OverviewPage() {
-  const flaggedTransactions = sampleTransactions.filter(
+  const { getAccessToken } = useAuth()
+  const [insights, setInsights] = useState<CashflowInsight[]>(mockInsights)
+  const [transactions, setTransactions] = useState<TransactionRow[]>(mockTransactions)
+  const [isLive, setIsLive] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    async function loadOverview() {
+      try {
+        const [liveInsights, liveTx] = await Promise.all([
+          fetchCashflowInsightsList(getAccessToken, 6),
+          fetchTransactionsList(getAccessToken),
+        ])
+        if (!active) return
+        if (liveInsights.length > 0) setInsights(liveInsights)
+        if (liveTx.length > 0) setTransactions(liveTx)
+        setIsLive(liveInsights.length > 0 || liveTx.length > 0)
+      } catch {
+        if (active) setIsLive(false)
+      }
+    }
+    void loadOverview()
+    return () => {
+      active = false
+    }
+  }, [getAccessToken])
+
+  const flaggedTransactions = transactions.filter(
     (transaction) => transaction.status !== 'processed',
   )
 
@@ -21,18 +53,23 @@ export function OverviewPage() {
     <div className="page-content">
       <PageHeader
         actions={
-          <Link className={buttonStyles('secondary')} to="/approvals">
-            Review pending approvals
-          </Link>
+          <div className="flex items-center gap-2">
+            <Badge tone={isLive ? 'positive' : 'neutral'}>
+              {isLive ? 'Live backend' : 'Sample fallback'}
+            </Badge>
+            <Link className={buttonStyles('secondary')} to="/approvals">
+              Review pending approvals
+            </Link>
+          </div>
         }
-        description="Six-month cashflow trajectory and December 2026 cost variance analysis for UD Berkah Jaya Distribusi."
+        description="Six-month cashflow trajectory and cost variance analysis for UD Berkah Jaya Distribusi."
         eyebrow="Overview"
         title="Financial Overview"
       />
 
       <CashflowOverviewSection
         categoryDrivers={decemberCategoryDrivers}
-        insights={cashflowInsights}
+        insights={insights}
       />
 
       <Card>

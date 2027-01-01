@@ -9,6 +9,7 @@ HARD INVARIANT:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from datetime import UTC, date, datetime
@@ -17,6 +18,8 @@ from typing import Any, Protocol
 
 import asyncpg
 import structlog
+
+from app.errors import Conflict, InvalidAIOutput, NotFound, PolicyDenied
 
 log = structlog.get_logger(__name__)
 
@@ -80,6 +83,45 @@ class DBBackend(Protocol):
         details: dict[str, Any],
         action_id: uuid.UUID | None = None,
     ) -> dict[str, Any]: ...
+
+    async def insert_raw_transactions(
+        self,
+        *,
+        uploaded_by: uuid.UUID,
+        upload_batch_id: uuid.UUID,
+        source_file: str,
+        rows: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]: ...
+
+    async def list_pending_actions(
+        self, *, status: str | None = None, action_type: str | None = None
+    ) -> list[dict[str, Any]]: ...
+
+    async def approve_pending_action(
+        self,
+        *,
+        action_id: uuid.UUID,
+        reviewer_id: uuid.UUID,
+        resolution: dict[str, Any] | None = None,
+    ) -> dict[str, Any]: ...
+
+    async def reject_pending_action(
+        self,
+        *,
+        action_id: uuid.UUID,
+        reviewer_id: uuid.UUID,
+        reason: str | None = None,
+    ) -> dict[str, Any]: ...
+
+    async def list_ledger_entries(self) -> list[dict[str, Any]]: ...
+
+    async def list_audit_logs(
+        self,
+        *,
+        actor_type: str | None = None,
+        event_name: str | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]: ...
 
 
 def _json_safe(obj: Any) -> Any:
@@ -263,6 +305,157 @@ class PostgresDBBackend:
                 )
         return dict(row)
 
+    async def insert_raw_transactions(
+        self,
+        *,
+        uploaded_by: uuid.UUID,
+        upload_batch_id: uuid.UUID,
+        source_file: str,
+        rows: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        inserted: list[dict[str, Any]] = []
+        sql = (
+            "INSERT INTO public.transactions "
+            "(id, uploaded_by, upload_batch_id, source_file, row_number, raw_data, "
+            "description, raw_amount, validation_status) "
+            "VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, 'raw') "
+            "RETURNING id, uploaded_by, upload_batch_id, source_file, row_number, "
+            "raw_data, validation_status, created_at"
+        )
+        async with self._pool.acquire() as conn:
+            async with conn.transaction():
+                await conn.execute("SET LOCAL ROLE service_role")
+                for idx, raw_row in enumerate(rows, start=1):
+                    tx_id = uuid.uuid4()
+                    desc = str(raw_row.get("description") or raw_row.get("keterangan") or "")
+                    raw_amt = raw_row.get("raw_amount") or raw_row.get("amount") or raw_row.get("nominal")
+                    row = await conn.fetchrow(
+                        sql,
+                        tx_id,
+                        uploaded_by,
+                        upload_batch_id,
+                        source_file,
+                        idx,
+                        json.dumps(_json_safe(raw_row)),
+                        desc,
+                        str(raw_amt) if raw_amt is not None else None,
+                    )
+                    inserted.append(dict(row))
+        return inserted
+
+    async def list_pending_actions(
+        self, *, status: str | None = None, action_type: str | None = None
+    ) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if status:
+            params.append(status)
+            clauses.append(f"status = ${len(params)}")
+        if action_type:
+            params.append(action_type)
+            clauses.append(f"action_type = ${len(params)}")
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        sql = (
+            "SELECT id, run_id, action_type, target_transaction_id, payload, reasoning, "
+            "status, requested_by_agent, reviewed_by, review_notes, created_at, reviewed_at "
+            f"FROM public.pending_actions {where} ORDER BY created_at DESC"
+        )
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(sql, *params)
+        return [dict(r) for r in rows]
+
+    async def approve_pending_action(
+        self,
+        *,
+        action_id: uuid.UUID,
+        reviewer_id: uuid.UUID,
+        resolution: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        sql = "SELECT public.approve_action($1, $2, $3::jsonb)"
+        try:
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute("SET LOCAL ROLE service_role")
+                    res = await conn.fetchval(
+                        sql,
+                        action_id,
+                        reviewer_id,
+                        json.dumps(_json_safe(resolution)) if resolution is not None else None,
+                    )
+            return dict(res) if isinstance(res, dict) else json.loads(str(res))
+        except asyncpg.PostgresError as exc:
+            code = getattr(exc, "sqlstate", "")
+            msg = str(exc)
+            if code == "42501":
+                raise PolicyDenied(msg) from exc
+            if code == "P0002":
+                raise NotFound(msg) from exc
+            if code == "23505" or "already processed" in msg.lower():
+                raise Conflict(msg) from exc
+            if code == "22023" or "unbalanced" in msg.lower():
+                raise InvalidAIOutput(msg) from exc
+            raise
+
+    async def reject_pending_action(
+        self,
+        *,
+        action_id: uuid.UUID,
+        reviewer_id: uuid.UUID,
+        reason: str | None = None,
+    ) -> dict[str, Any]:
+        sql = "SELECT public.reject_action($1, $2, $3)"
+        try:
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute("SET LOCAL ROLE service_role")
+                    res = await conn.fetchval(sql, action_id, reviewer_id, reason)
+            return dict(res) if isinstance(res, dict) else json.loads(str(res))
+        except asyncpg.PostgresError as exc:
+            code = getattr(exc, "sqlstate", "")
+            msg = str(exc)
+            if code == "42501":
+                raise PolicyDenied(msg) from exc
+            if code == "P0002":
+                raise NotFound(msg) from exc
+            if code == "23505" or "already processed" in msg.lower():
+                raise Conflict(msg) from exc
+            raise
+
+    async def list_ledger_entries(self) -> list[dict[str, Any]]:
+        sql = (
+            "SELECT id, journal_id, line_no, transaction_id, entry_date, account_code, "
+            "account_name, entry_type, amount, category, notes, approved_by, approved_at "
+            "FROM public.ledger ORDER BY entry_date DESC, journal_id, line_no ASC"
+        )
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(sql)
+        return [dict(r) for r in rows]
+
+    async def list_audit_logs(
+        self,
+        *,
+        actor_type: str | None = None,
+        event_name: str | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if actor_type:
+            params.append(actor_type)
+            clauses.append(f"actor_type = ${len(params)}")
+        if event_name:
+            params.append(event_name)
+            clauses.append(f"event_name = ${len(params)}")
+        params.append(limit)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        sql = (
+            "SELECT id, action_id, actor_type, actor_id, agent_name, event_name, details, created_at "
+            f"FROM public.audit_logs {where} ORDER BY created_at DESC LIMIT ${len(params)}"
+        )
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(sql, *params)
+        return [dict(r) for r in rows]
+
 
 class InMemoryDBBackend:
     """In-memory DB backend for deterministic unit testing and offline/fallback execution.
@@ -285,6 +478,7 @@ class InMemoryDBBackend:
         self.audit_logs: list[dict[str, Any]] = []
         # Read-only tracking lists to assert zero direct mutations in tests
         self.ledger: list[dict[str, Any]] = []
+        self._approval_lock = asyncio.Lock()
 
     async def fetch_transactions(
         self,
@@ -410,6 +604,200 @@ class InMemoryDBBackend:
         }
         self.audit_logs.append(entry)
         return entry
+
+    async def insert_raw_transactions(
+        self,
+        *,
+        uploaded_by: uuid.UUID,
+        upload_batch_id: uuid.UUID,
+        source_file: str,
+        rows: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        inserted: list[dict[str, Any]] = []
+        now = datetime.now(UTC).isoformat()
+        for idx, raw_row in enumerate(rows, start=1):
+            rec = {
+                "id": str(uuid.uuid4()),
+                "uploaded_by": str(uploaded_by),
+                "upload_batch_id": str(upload_batch_id),
+                "source_file": source_file,
+                "row_number": idx,
+                "raw_data": _json_safe(raw_row),
+                "transaction_date": None,
+                "transaction_type": None,
+                "category": None,
+                "description": str(raw_row.get("description") or raw_row.get("keterangan") or ""),
+                "raw_amount": str(
+                    raw_row.get("raw_amount") or raw_row.get("amount") or raw_row.get("nominal") or ""
+                )
+                or None,
+                "amount": None,
+                "currency": "IDR",
+                "validation_status": "raw",
+                "created_at": now,
+            }
+            self.transactions.append(rec)
+            inserted.append(rec)
+        return inserted
+
+    async def list_pending_actions(
+        self, *, status: str | None = None, action_type: str | None = None
+    ) -> list[dict[str, Any]]:
+        items = list(self.pending_actions)
+        if status:
+            items = [a for a in items if a.get("status") == status]
+        if action_type:
+            items = [a for a in items if a.get("action_type") == action_type]
+        return list(reversed(items))
+
+    async def approve_pending_action(
+        self,
+        *,
+        action_id: uuid.UUID,
+        reviewer_id: uuid.UUID,
+        resolution: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        async with self._approval_lock:
+            target = next((a for a in self.pending_actions if str(a["id"]) == str(action_id)), None)
+            if target is None:
+                raise NotFound(f"Pending action {action_id} not found")
+            if target["status"] != "WAITING_APPROVAL":
+                raise Conflict(f"Action already processed (current status: {target['status']})")
+
+            journal_id: str | None = None
+            total_debit = Decimal("0.00")
+            total_credit = Decimal("0.00")
+
+            if target["action_type"] == "approve_ledger":
+                lines = list(target.get("payload", {}).get("lines") or [])
+                if len(lines) < 2:
+                    raise InvalidAIOutput("Unbalanced journal entry: at least 2 lines required")
+                for line in lines:
+                    amt = Decimal(str(line.get("amount", "0")))
+                    if amt <= Decimal("0.00"):
+                        raise InvalidAIOutput("Unbalanced journal entry: amount must be positive")
+                    etype = str(line.get("entry_type", "")).lower()
+                    if etype == "debit":
+                        total_debit += amt
+                    elif etype == "credit":
+                        total_credit += amt
+                    else:
+                        raise InvalidAIOutput(f"Unbalanced journal entry: invalid entry_type {etype}")
+                if total_debit != total_credit:
+                    raise InvalidAIOutput(
+                        f"Unbalanced journal entry: debit ({total_debit}) != credit ({total_credit})"
+                    )
+
+                journal_id = str(uuid.uuid4())
+                now = datetime.now(UTC).isoformat()
+                for idx, line in enumerate(lines, start=1):
+                    self.ledger.append(
+                        {
+                            "id": str(uuid.uuid4()),
+                            "journal_id": journal_id,
+                            "line_no": int(line.get("line_no", idx)),
+                            "transaction_id": target.get("target_transaction_id"),
+                            "entry_date": str(line.get("entry_date", date.today().isoformat())),
+                            "account_code": str(line.get("account_code") or "1101"),
+                            "account_name": str(line.get("account_name") or "Kas Operasional"),
+                            "entry_type": str(line["entry_type"]).lower(),
+                            "amount": str(Decimal(str(line["amount"]))),
+                            "category": str(line.get("category") or "Uncategorized"),
+                            "notes": line.get("notes"),
+                            "approved_by": str(reviewer_id),
+                            "approved_at": now,
+                        }
+                    )
+            elif target["action_type"] == "clarify_transaction":
+                res = resolution or target.get("payload") or {}
+                if res.get("save_to_memory") and res.get("keyword") and res.get("assigned_category"):
+                    await self.save_episodic_memory_rule(
+                        keyword=str(res["keyword"]),
+                        assigned_category=str(res["assigned_category"]),
+                        created_by=reviewer_id,
+                        rule_description=res.get("rule_description"),
+                        source_action_id=action_id,
+                    )
+
+            target["status"] = "EXECUTED"
+            target["reviewed_by"] = str(reviewer_id)
+            target["reviewed_at"] = datetime.now(UTC).isoformat()
+
+            self.audit_logs.append(
+                {
+                    "id": str(uuid.uuid4()),
+                    "action_id": str(action_id),
+                    "actor_type": "human",
+                    "actor_id": str(reviewer_id),
+                    "agent_name": None,
+                    "event_name": "ACTION_APPROVED",
+                    "details": {
+                        "action_type": target["action_type"],
+                        "journal_id": journal_id,
+                        "total_debit": str(total_debit),
+                        "total_credit": str(total_credit),
+                    },
+                    "created_at": datetime.now(UTC).isoformat(),
+                }
+            )
+            return {
+                "action_id": str(action_id),
+                "action_type": target["action_type"],
+                "status": "EXECUTED",
+                "journal_id": journal_id,
+            }
+
+    async def reject_pending_action(
+        self,
+        *,
+        action_id: uuid.UUID,
+        reviewer_id: uuid.UUID,
+        reason: str | None = None,
+    ) -> dict[str, Any]:
+        async with self._approval_lock:
+            target = next((a for a in self.pending_actions if str(a["id"]) == str(action_id)), None)
+            if target is None:
+                raise NotFound(f"Pending action {action_id} not found")
+            if target["status"] != "WAITING_APPROVAL":
+                raise Conflict(f"Action already processed (current status: {target['status']})")
+            target["status"] = "REJECTED"
+            target["reviewed_by"] = str(reviewer_id)
+            target["review_notes"] = reason
+            target["reviewed_at"] = datetime.now(UTC).isoformat()
+            self.audit_logs.append(
+                {
+                    "id": str(uuid.uuid4()),
+                    "action_id": str(action_id),
+                    "actor_type": "human",
+                    "actor_id": str(reviewer_id),
+                    "agent_name": None,
+                    "event_name": "ACTION_REJECTED",
+                    "details": {"action_type": target["action_type"], "reason": reason},
+                    "created_at": datetime.now(UTC).isoformat(),
+                }
+            )
+            return {
+                "action_id": str(action_id),
+                "action_type": target["action_type"],
+                "status": "REJECTED",
+            }
+
+    async def list_ledger_entries(self) -> list[dict[str, Any]]:
+        return list(self.ledger)
+
+    async def list_audit_logs(
+        self,
+        *,
+        actor_type: str | None = None,
+        event_name: str | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        items = list(self.audit_logs)
+        if actor_type:
+            items = [e for e in items if e.get("actor_type") == actor_type]
+        if event_name:
+            items = [e for e in items if e.get("event_name") == event_name]
+        return list(reversed(items))[:limit]
 
 
 class PerlicaDBTools:

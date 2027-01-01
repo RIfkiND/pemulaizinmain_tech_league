@@ -1,56 +1,97 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  --font-pixel: "Pixelify Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --color-pixel-blue: #0099FF;
+  --color-pixel-sky: #57C1FF;
+  --color-pixel-mist: #BCE6FF;
+  --color-pixel-haze: #F2FAFF;
+
+  --color-ink: #0B0D10;
+  --color-ink-soft: #292A2D;
+  --color-deep-sky: #006BB8;
+  --color-line: #ECEDEE;
+  --color-secondary: #616A76;
+
+  --color-growth: #047857;
+  --color-downturn: #BE123C;
+  --color-warning-hitl: #B45309;
+
+  --color-terminal-bg: #0B1120;
+  --color-terminal-border: #1E293B;
+  --color-terminal-text: #E2E8F0;
+  --color-terminal-accent: #38BDF8;
+  --color-terminal-success: #34D399;
+  --color-terminal-waiting: #FBBF24;
+  --color-terminal-error: #FB7185;
+}
+
 :root {
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  --font-pixel: "Pixelify Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --bg-canvas: #FFFFFF;
+  --bg-surface: #FFFFFF;
+  --border-subtle: #ECEDEE;
+
+  --color-primary: #0B0D10;
+  --color-primary-hover: #292A2D;
+  --color-primary-soft: #F2FAFF;
+  --color-link: #006BB8;
+
+  --text-primary: #0B0D10;
+  --text-secondary: #616A76;
+  --text-muted: #616A76;
+
+  --color-growth: #047857;
+  --color-downturn: #BE123C;
+  --color-warning-hitl: #B45309;
+
+  --pixel-blue: #0099FF;
+  --pixel-sky: #57C1FF;
+  --pixel-mist: #BCE6FF;
+  --pixel-haze: #F2FAFF;
+  --pixel: 4px;
+
+  --terminal-bg: #0B1120;
+  --terminal-border: #1E293B;
+  --terminal-text: #E2E8F0;
+  --terminal-accent: #38BDF8;
+  --terminal-success: #34D399;
+  --terminal-waiting: #FBBF24;
+  --terminal-error: #FB7185;
+
+  font-family: var(--font-sans);
+  font-size: 16px;
   color: var(--text-primary);
-  background: var(--canvas);
+  background: var(--bg-canvas);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-
-  --canvas: #fafafa;
-  --surface: #ffffff;
-  --surface-muted: #f4f4f5;
-  --border: #e4e4e7;
-  --text-primary: #18181b;
-  --text-secondary: #52525b;
-  --text-muted: #71717a;
-  --accent: #27272a;
-  --accent-contrast: #ffffff;
-  --focus: #27272a;
-  --positive: #166534;
-  --positive-surface: #f0fdf4;
-  --warning: #92400e;
-  --warning-surface: #fffbeb;
-  --critical: #9f1239;
-  --critical-surface: #fff1f2;
-  --info: #3f3f46;
-  --info-surface: #f4f4f5;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --canvas: #09090b;
-  --surface: #18181b;
-  --surface-muted: #27272a;
-  --border: #3f3f46;
-  --text-primary: #fafafa;
-  --text-secondary: #d4d4d8;
-  --text-muted: #a1a1aa;
-  --accent: #e4e4e7;
-  --accent-contrast: #18181b;
-  --focus: #fafafa;
-  --positive: #86efac;
-  --positive-surface: #14231a;
-  --warning: #fcd34d;
-  --warning-surface: #2c2110;
-  --critical: #fda4af;
-  --critical-surface: #2c151a;
-  --info: #d4d4d8;
-  --info-surface: #27272a;
+  --bg-canvas: #0B1120;
+  --bg-surface: #111827;
+  --border-subtle: #1E293B;
+
+  --color-primary: #FFFFFF;
+  --color-primary-hover: #E2E8F0;
+  --color-primary-soft: #0F253D;
+  --color-link: #38BDF8;
+
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --text-muted: #94A3B8;
+
   color-scheme: dark;
 }
 
@@ -67,15 +108,9 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
-  background: var(--canvas);
-}
-
-body,
-button,
-input,
-select,
-textarea {
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+  background: var(--bg-canvas);
 }
 
 button,
@@ -96,49 +131,169 @@ a[aria-disabled="true"] {
   opacity: 0.55;
 }
 
-button:not(:disabled):active,
-a[href]:active {
-  filter: brightness(0.88);
-}
-
-button,
-input,
-select {
-  color: inherit;
-}
-
-a {
-  color: inherit;
-}
-
 :focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 3px;
+  outline: 2px solid var(--color-link);
+  outline-offset: 2px;
 }
 
 ::selection {
-  color: var(--accent-contrast);
-  background: var(--accent);
+  color: var(--text-primary);
+  background: var(--pixel-mist);
 }
 
 #root {
   min-height: 100vh;
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.page-content {
+  display: grid;
+  gap: 1.5rem;
+  width: min(100%, 1080px);
+  margin: 0 auto;
+}
+
+/* Checkerboard dithering, for backgrounds and section edges */
+.pixel-dither {
+  background-image: repeating-conic-gradient(var(--pixel-mist) 0 25%, transparent 0 50%);
+  background-size: 8px 8px;
+}
+
+/* Notched pixel border; keeps focus outlines visible */
+.pixel-frame {
+  border-radius: 0;
+  box-shadow:
+    0 calc(-1 * var(--pixel)) 0 0 var(--color-primary),
+    0 var(--pixel) 0 0 var(--color-primary),
+    calc(-1 * var(--pixel)) 0 0 0 var(--color-primary),
+    var(--pixel) 0 0 0 var(--color-primary);
+}
+
+/* Stepping blocks: <span class="pixel-loader" role="status" aria-label="Agent running"></span> */
+.pixel-loader {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 24px;
+  background: var(--pixel-blue);
+  animation: pixel-step 0.9s steps(1) infinite;
+}
+
+@keyframes pixel-step {
+  0% {
+    box-shadow: 12px 0 var(--pixel-mist), 24px 0 var(--pixel-mist);
+  }
+  33% {
+    box-shadow: 12px 0 var(--pixel-blue), 24px 0 var(--pixel-mist);
+  }
+  66% {
+    box-shadow: 12px 0 var(--pixel-blue), 24px 0 var(--pixel-blue);
+  }
+}
+
+/* Skyline strip for hero and login (140px height, market stalls only) */
+.pixel-skyline {
+  height: 140px;
+  background: url("/pixel-skyline.svg") repeat-x bottom center / auto 100%;
+  image-rendering: pixelated;
+}
+
+@media (max-width: 639px) {
+  .pixel-skyline {
+    height: 112px;
+  }
+}
+
+/* Reusable pixel hover effect for cards & landing buttons (mouse + focus-visible) */
+.pixel-hover {
+  position: relative;
+  transition: transform 160ms steps(2), box-shadow 160ms steps(2);
+}
+
+.pixel-hover:not(a):not(button) {
+  overflow: hidden;
+}
+
+.pixel-hover:not(a):not(button)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 12px;
+  pointer-events: none;
+  background-image: repeating-conic-gradient(var(--pixel-mist) 0 25%, transparent 0 50%);
+  background-size: 8px 8px;
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 200ms steps(4);
+}
+
+@keyframes pixel-icon-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pixel-hover:not(a):not(button):hover {
+    border-color: transparent;
+    border-radius: 0;
+    transform: translateY(-4px);
+    box-shadow:
+      0 -4px 0 0 var(--pixel-blue),
+      0 4px 0 0 var(--pixel-blue),
+      -4px 0 0 0 var(--pixel-blue),
+      4px 0 0 0 var(--pixel-blue);
+  }
+
+  .pixel-hover:not(a):not(button):hover::before {
+    transform: scaleX(1);
+  }
+
+  .pixel-hover:not(a):not(button):hover svg {
+    animation: pixel-icon-hop 180ms steps(2) 1;
+  }
+
+  a.pixel-hover:hover,
+  button.pixel-hover:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 0 var(--pixel-blue);
+  }
+}
+
+a.pixel-hover:focus-visible,
+button.pixel-hover:focus-visible {
+  transform: translate(-2px, -2px);
+  box-shadow: 4px 4px 0 0 var(--pixel-blue);
+}
+
+a.pixel-hover:active,
+button.pixel-hover:active {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 0 var(--pixel-blue);
+}
+
+/* Optional slow boat bobbing for PixelFooter harbor scene */
+.pixel-boat-bob {
+  animation: pixel-boat-bob 4.5s steps(2, end) infinite;
+}
+
+@keyframes pixel-boat-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -149,5 +304,31 @@ a {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .pixel-loader {
+    animation: none;
+    box-shadow: 12px 0 var(--pixel-sky), 24px 0 var(--pixel-mist);
+  }
+
+  .pixel-boat-bob {
+    animation: none;
+    transform: none;
+  }
+
+  .pixel-hover,
+  .pixel-hover:not(a):not(button):hover,
+  .pixel-hover:not(a):not(button):hover svg,
+  a.pixel-hover:hover,
+  button.pixel-hover:hover,
+  a.pixel-hover:active,
+  button.pixel-hover:active {
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .pixel-hover:not(a):not(button)::before {
+    display: none;
   }
 }

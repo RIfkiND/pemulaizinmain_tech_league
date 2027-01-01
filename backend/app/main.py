@@ -25,6 +25,7 @@ from app.config import Database, Settings, get_settings
 from app.errors import AppError, problem
 from app.features.agents import router as agents_router
 from app.features.auth.jwt import TokenVerifier
+from app.features.auth.router import router as auth_router
 from app.features.health import router as health_router
 from app.log import configure_logging
 
@@ -132,6 +133,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     application.include_router(health_router)
+    application.include_router(auth_router)
     application.include_router(agents_router)
     application.include_router(ai_provider_router)
     return application

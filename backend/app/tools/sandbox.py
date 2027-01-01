@@ -483,6 +483,13 @@ _RUNNER_HARNESS = r"""
 import json
 import sys
 
+try:
+    import resource
+    _MEM_LIMIT = 256 * 1024 * 1024
+    resource.setrlimit(resource.RLIMIT_AS, (_MEM_LIMIT, _MEM_LIMIT))
+except Exception:
+    pass
+
 def _main():
     payload = json.loads(sys.stdin.read() or "{}")
     user_code = payload["code"]
