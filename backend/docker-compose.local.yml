@@ -12,6 +12,8 @@ services:
     volumes:
       - ./supabase/local/00_supabase_shim.sql:/docker-entrypoint-initdb.d/00_shim.sql:ro
       - ./supabase/migrations/0001_init_perlica_schema.sql:/docker-entrypoint-initdb.d/01_init_perlica.sql:ro
+      - ./supabase/migrations/0002_ai_providers.sql:/docker-entrypoint-initdb.d/02_ai_providers.sql:ro
+      - ./supabase/migrations/0003_rls_and_rbac_helpers.sql:/docker-entrypoint-initdb.d/03_rls_and_rbac.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d perlica"]
       interval: 3s

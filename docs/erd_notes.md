@@ -1,4 +1,4 @@
-# PERLICA — ERD & Database Schema Migration Notes (Phase 1)
+# PERLICA — ERD, Schema Migration & RLS Governance Notes
 
 ## 1. Fixes Applied from Legacy `init.sql` (MySQL -> `0001_init_perlica_schema.sql` PostgreSQL 15+)
 
@@ -11,13 +11,14 @@
 | 5 | No RBAC model existed to separate upload rights, ledger visibility, and approval authority. | Added `public.roles` (`owner`, `ops_manager`, `finance_staff`, `field_staff`) and `public.user_roles`, assigning `'field_staff'` by default to newly created users. |
 | 6 | Unique index on `episodic_memory (keyword, assigned_category)` still allowed the same keyword to map to multiple different categories. | Replaced with a case-insensitive expression unique index on `lower(trim(keyword))` so each keyword maps to one canonical category. |
 
-## 2. Entity Relationship Summary (Phase 1 ERD)
+## 2. Entity Relationship Diagram (Migrations `0001` – `0003`)
 
 ```mermaid
 erDiagram
     AUTH_USERS ||--|| USERS : "sync via trigger"
     USERS ||--o{ USER_ROLES : "has"
     ROLES ||--o{ USER_ROLES : "assigned"
+    USERS ||--o{ AI_PROVIDERS : "updates"
     USERS ||--o{ TRANSACTIONS : "uploads"
     TRANSACTIONS ||--o{ TRANSACTIONS : "duplicate_of"
     TRANSACTIONS ||--o{ LEDGER : "generates debit/credit lines"
@@ -30,7 +31,27 @@ erDiagram
     USERS ||--o{ AUDIT_LOGS : "human actor"
 ```
 
-## 3. Planned Upcoming Migrations (Role DB)
-- **Phase 2 (`0002_rls_and_rbac_helpers.sql`):** Enable Row Level Security (RLS) across all tables and add `current_user_roles()` and `has_any_role()` helper functions.
-- **Phase 3 (`0003_upload_batches_and_memory_lookup.sql`):** Add `public.upload_batches` (referenced by `transactions.upload_batch_id`) and the `match_episodic_category()` lookup function.
-- **Phase 4 (`0004_atomic_approval_functions.sql`):** Add atomic PL/pgSQL functions `approve_action()` (with `FOR UPDATE` row locking and `SUM(debit) = SUM(credit)` balance enforcement) and `reject_action()`.
+## 3. Row Level Security (RLS) & RBAC Access Matrix (`0002` & `0003`)
+
+Helper functions (`SECURITY DEFINER`, `SET search_path = public`):
+- `public.current_user_roles() RETURNS text[]`
+- `public.has_any_role(allowed text[]) RETURNS boolean`
+
+| Table | `owner` | `ops_manager` | `finance_staff` | `field_staff` | `anon` | `service_role` (Backend / Atomic RPC) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `public.users` | `SELECT` all | `SELECT` all | `SELECT` own | `SELECT` own | Denied | Full (`BYPASSRLS`) |
+| `public.roles` | `SELECT` all | `SELECT` all | `SELECT` all | `SELECT` all | Denied | Full (`BYPASSRLS`) |
+| `public.user_roles` | `SELECT` all | `SELECT` all | `SELECT` own | `SELECT` own | Denied | Full (`BYPASSRLS`) |
+| `public.transactions` | `SELECT` all, `INSERT` own | `SELECT` all, `INSERT` own | `SELECT` all, `INSERT` own | `SELECT` **own only**, `INSERT` own | Denied | Full (`BYPASSRLS`) |
+| `public.ledger` | `SELECT` all | `SELECT` all | `SELECT` all | **Denied** | Denied | Full (`BYPASSRLS`) |
+| `public.cashflow_insights` | `SELECT` all | `SELECT` all | `SELECT` all | **Denied** | Denied | Full (`BYPASSRLS`) |
+| `public.pending_actions` | `SELECT` all | `SELECT` all | `SELECT` all *(read-only)* | **Denied** | Denied | Full (`BYPASSRLS`) |
+| `public.episodic_memory` | `SELECT` all | `SELECT` all | `SELECT` all *(read-only)* | **Denied** | Denied | Full (`BYPASSRLS`) |
+| `public.audit_logs` | `SELECT` all | `SELECT` all | `SELECT` all *(read-only)* | **Denied** | Denied | Full (`BYPASSRLS`) |
+| `public.ai_providers` (`0002`) | Denied via direct SQL *(API owner-only)* | Denied via direct SQL | Denied via direct SQL | Denied via direct SQL | Denied | Full (`BYPASSRLS`) |
+
+> **Zero Unauthorized Writes Guarantee:** All `INSERT`, `UPDATE`, and `DELETE` privileges on `ledger`, `cashflow_insights`, `pending_actions`, `episodic_memory`, `audit_logs`, and `ai_providers` are revoked from `anon` and `authenticated`. Permanent mutations occur exclusively through backend `service_role` transactions and atomic PostgreSQL RPC functions after JWT & RBAC verification.
+
+## 4. Planned Upcoming Migrations (Role BE-DB)
+- **Phase 3 (`0004_upload_batches_and_memory_lookup.sql`):** Add `public.upload_batches` (referenced by `transactions.upload_batch_id`) and `match_episodic_category()`.
+- **Phase 4 (`0005_atomic_approval_functions.sql`):** Add atomic PL/pgSQL functions `approve_action()` (with `FOR UPDATE` row locking and `SUM(debit) = SUM(credit)` balance enforcement) and `reject_action()`.
