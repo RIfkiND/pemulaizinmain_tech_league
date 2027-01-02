@@ -20,8 +20,9 @@ from app.agents.llm import (
 )
 from app.config import Database
 from app.core.crypto import KEY_VERSION, encrypt_secret, hash_secret, mask_secret
-from app.errors import BadRequest, Conflict, NotFound, PolicyDenied
-from app.features.auth.jwt import CurrentUser, Principal
+from app.errors import BadRequest, Conflict, NotFound
+from app.features.auth.dependencies import require_roles
+from app.features.auth.schemas import AuthenticatedUser
 from app.schemas.ai_provider import (
     AIProviderCreate,
     AIProviderOut,
@@ -34,16 +35,7 @@ log = structlog.get_logger(__name__)
 
 router = APIRouter(prefix="/api/v1/ai-providers", tags=["ai-providers"])
 
-
-async def require_owner(user: CurrentUser) -> Principal:
-    """Enforce owner-only RBAC for AI provider management."""
-    app_role = user.claims.get("app_role") or user.claims.get("user_role")
-    if str(app_role or "").lower() != "owner":
-        raise PolicyDenied("Only 'owner' users may manage AI providers")
-    return user
-
-
-OwnerUser = Annotated[Principal, Depends(require_owner)]
+OwnerUser = Annotated[AuthenticatedUser, Depends(require_roles("owner"))]
 
 
 def get_ai_provider_repo(request: Request) -> AIProviderRepository:

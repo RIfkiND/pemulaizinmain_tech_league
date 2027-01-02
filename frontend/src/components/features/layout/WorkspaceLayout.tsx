@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Outlet } from 'react-router-dom'
 import type { Theme } from '../../../hooks/useTheme'
-import type { UserRole } from '../../../types/contracts'
+import type { AuthPermissions, UserRole } from '../../../types/contracts'
 import { AppSidebar } from './AppSidebar'
 import { AppTopbar } from './AppTopbar'
 
 interface WorkspaceLayoutProps {
   role?: UserRole
+  permissions?: AuthPermissions
+  workspaceName?: string | null
   theme: Theme
   onToggleTheme: () => void
+  userName?: string | null
   userEmail?: string | null
   onSignOut?: () => void
   children?: ReactNode
@@ -16,8 +19,11 @@ interface WorkspaceLayoutProps {
 
 export function WorkspaceLayout({
   role = 'owner',
+  permissions,
+  workspaceName,
   theme,
   onToggleTheme,
+  userName,
   userEmail,
   onSignOut,
   children,
@@ -74,7 +80,9 @@ export function WorkspaceLayout({
         onClose={closeMenu}
         onNavigate={closeMenu}
         open={menuOpen}
+        permissions={permissions}
         role={role}
+        workspaceName={workspaceName}
       />
       <div className="flex min-w-0 flex-col">
         <AppTopbar
@@ -85,6 +93,8 @@ export function WorkspaceLayout({
           onToggleTheme={onToggleTheme}
           theme={theme}
           userEmail={userEmail}
+          userName={userName}
+          workspaceName={workspaceName}
         />
         <main className="mx-auto w-full max-w-[1440px] flex-1 px-5 py-8 sm:px-10 sm:py-10">
           {children ?? <Outlet />}

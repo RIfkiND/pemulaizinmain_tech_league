@@ -139,8 +139,10 @@ async def rbac_client(rbac_app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
 def role_expected_permissions(role: RoleCode) -> dict[str, bool]:
     """Expected PermissionsSummary booleans per PERLICA RBAC specification."""
     return {
-        "can_upload": True,
+        "can_upload": role in {"owner", "ops_manager", "finance_staff", "field_staff"},
         "can_view_ledger": role in {"owner", "ops_manager", "finance_staff"},
         "can_run_agents": role in {"owner", "ops_manager", "finance_staff"},
         "can_approve": role in {"owner", "ops_manager"},
+        "can_manage_team": role in {"owner", "ops_manager"},
+        "can_manage_ai_providers": role == "owner",
     }

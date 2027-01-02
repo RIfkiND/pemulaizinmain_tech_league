@@ -9,6 +9,8 @@ interface AppTopbarProps {
   onToggleTheme: () => void
   onOpenMenu: () => void
   menuOpen: boolean
+  workspaceName?: string | null
+  userName?: string | null
   userEmail?: string | null
   onSignOut?: () => void
 }
@@ -19,6 +21,8 @@ export function AppTopbar({
   onToggleTheme,
   onOpenMenu,
   menuOpen,
+  workspaceName,
+  userName,
   userEmail,
   onSignOut,
 }: AppTopbarProps) {
@@ -39,7 +43,13 @@ export function AppTopbar({
         <span>Menu</span>
       </Button>
       <p className="m-0 mr-auto truncate text-sm font-medium text-[var(--text-secondary)]">
-        {userEmail ? `PERLICA · ${userEmail}` : 'PERLICA workspace'}
+        {workspaceName || 'PERLICA'}
+        {userEmail ? (
+          <span className="font-[var(--font-mono)] text-xs">
+            {' · '}
+            {userName ? `${userName} (${userEmail})` : userEmail}
+          </span>
+        ) : null}
       </p>
       <div className="flex items-center gap-1.5">
         <Button

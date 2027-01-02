@@ -4,6 +4,9 @@ import { useAuth } from '../hooks/authContext'
 import { sanitizeInternalRedirect } from '../lib/authRedirect'
 import { supabase } from '../lib/supabaseClient'
 
+// Guard against React StrictMode double-mounting exchanging the same PKCE code twice.
+const handledCodes = new Set<string>()
+
 export function AuthCallbackPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -36,10 +39,28 @@ export function AuthCallbackPage() {
         void navigate('/login', { replace: true })
         return
       }
-      if (code) {
+
+      // Supabase client has `detectSessionInUrl: true`, so it may already have
+      // exchanged the PKCE code and cleared the verifier from localStorage.
+      const { data: existing } = await supabase.auth.getSession()
+      if (!active) return
+      if (existing.session) {
+        await refreshProfile()
+        return
+      }
+
+      if (code && !handledCodes.has(code)) {
+        handledCodes.add(code)
         const { error } = await supabase.auth.exchangeCodeForSession(code)
         if (!active) return
         if (error) {
+          // Re-check session in case automatic URL detection won the race.
+          const { data: afterRace } = await supabase.auth.getSession()
+          if (!active) return
+          if (afterRace.session) {
+            await refreshProfile()
+            return
+          }
           const params = new URLSearchParams({
             error: 'oauth_callback_failed',
             error_description: error.message,
@@ -59,12 +80,17 @@ export function AuthCallbackPage() {
 
   useEffect(() => {
     if (oauthError) return
-    if (status === 'authenticated' && profile?.primary_role) {
+    if (status === 'authenticated' && profile?.primary_role && profile.primary_role !== 'user') {
       const defaultDest =
         profile.primary_role === 'field_staff' ? '/transactions' : '/overview'
       const target = nextParam ? safeNext : defaultDest
       void navigate(target, { replace: true })
-    } else if (status === 'no_role' || status === 'error') {
+    } else if (
+      status === 'needs_setup' ||
+      status === 'pending_access' ||
+      status === 'no_role' ||
+      status === 'error'
+    ) {
       void navigate('/login', { replace: true })
     } else if (status === 'unauthenticated' && !code) {
       void navigate('/login', { replace: true })

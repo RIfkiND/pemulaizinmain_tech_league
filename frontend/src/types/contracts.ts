@@ -1,19 +1,75 @@
-export type UserRole = 'owner' | 'ops_manager' | 'finance_staff' | 'field_staff'
+export type UserRole =
+  | 'owner'
+  | 'ops_manager'
+  | 'finance_staff'
+  | 'field_staff'
+  | 'user'
 
 export interface AuthPermissions {
   can_upload: boolean
   can_view_ledger: boolean
   can_run_agents: boolean
   can_approve: boolean
+  can_manage_team?: boolean
+  can_manage_ai_providers?: boolean
+}
+
+export interface WorkspaceSummary {
+  id: string
+  name: string
+  business_type: string | null
+  currency_code: string
+  created_at: string
+  updated_at: string
+}
+
+export interface PendingInvitation {
+  id: string
+  workspace_id: string
+  workspace_name: string
+  email: string
+  role_code: UserRole
+  status: string
+  expires_at: string
+  created_at: string
+}
+
+export interface WorkspaceMember {
+  user_id: string
+  email: string
+  full_name: string
+  role_code: UserRole
+  assigned_at: string
+}
+
+export interface WorkspaceInvitation {
+  id: string
+  workspace_id: string
+  workspace_name: string
+  email: string
+  role_code: UserRole
+  status: 'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED'
+  invited_by: string
+  accepted_by: string | null
+  accepted_at: string | null
+  expires_at: string
+  created_at: string
+  updated_at: string
+  login_url: string | null
 }
 
 export interface AuthProfile {
   id: string
   email: string
   full_name: string
+  role?: UserRole | null
   primary_role: UserRole | null
   roles: UserRole[]
   permissions: AuthPermissions
+  workspace?: WorkspaceSummary | null
+  needs_workspace_setup?: boolean
+  can_create_workspace?: boolean
+  pending_invitations?: PendingInvitation[]
   created_at: string
   updated_at: string
 }

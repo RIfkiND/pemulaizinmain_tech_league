@@ -27,9 +27,19 @@ class Database:
         self.pool: asyncpg.Pool | None = None
 
     async def connect(self) -> None:
-        self.pool = await asyncpg.create_pool(
-            self._dsn, min_size=self._min, max_size=self._max, init=_init_conn,
-            statement_cache_size=self._cache)
+        if not self._dsn or not self._dsn.strip():
+            raise ValueError("DATABASE_URL is empty")
+        is_local = "localhost" in self._dsn or "127.0.0.1" in self._dsn
+        has_sslmode = "sslmode=" in self._dsn.lower()
+        kwargs: dict[str, Any] = {
+            "min_size": self._min,
+            "max_size": self._max,
+            "init": _init_conn,
+            "statement_cache_size": self._cache,
+        }
+        if not is_local and not has_sslmode:
+            kwargs["ssl"] = "require"
+        self.pool = await asyncpg.create_pool(self._dsn, **kwargs)
 
     async def close(self) -> None:
         if self.pool is not None:

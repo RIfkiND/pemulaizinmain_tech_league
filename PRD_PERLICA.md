@@ -35,11 +35,18 @@
   4. **HITL Approval Gate & Episodic Memory:** Atomic approval/rejection flow (`WAITING_APPROVAL` -> `EXECUTED` / `REJECTED`) with persistent keyword-to-category learning.
   5. **Glass-Box Reasoning Trace (SSE), Immutable Audit Trail & AI Provider Settings:** Real-time SSE stream of agent steps and tool calls, append-only `audit_logs`, and an **AI Provider Settings** screen for configuring/monitoring Primary (Gemini) and Fallback (Groq) LLM behavior safely without exposing secrets.
 
-- **Target Users (4 RBAC Roles):**
-  1. **`owner` (Business Owner):** Runs diagnostics & what-if simulations, approves/rejects `pending_actions`, configures AI Provider Settings, and views Ledger, Cashflow Insights, Episodic Memory, and Audit Logs.
-  2. **`ops_manager` (Operations Manager):** Uploads transactions, clarifies ambiguous rows into `episodic_memory`, approves/rejects `pending_actions`, configures AI Provider Settings, and monitors trends.
+- **Target Users (5 RBAC Roles — OAuth-Only Authentication):**
+  - Authentication MUST be **OAuth-only** via Supabase Auth (Google OAuth PKCE). Email/password login, local signup, and password reset are explicitly removed / out of scope.
+  1. **`owner` (Business Owner):** First authenticated OAuth user who creates the single workspace (`POST /api/v1/workspace`). Runs diagnostics & what-if simulations, approves/rejects `pending_actions`, manages workspace profile/members/invitations, configures AI Provider Settings (`/api/v1/ai-providers`), and views Ledger, Cashflow Insights, Episodic Memory, and Audit Logs.
+  2. **`ops_manager` (Operations Manager):** Uploads transactions, clarifies ambiguous rows into `episodic_memory`, approves/rejects `pending_actions`, invites non-`owner` members (`ops_manager`, `finance_staff`, `field_staff`), and monitors trends.
   3. **`finance_staff` (Finance Staff):** Uploads CSV/Excel files and has read-only access to Ledger, Cashflow Insights, Approval Inbox, Episodic Memory, and Audit Logs (no approve/reject rights).
   4. **`field_staff` (Field Staff):** Uploads daily field transactions and monitors validation status of their own uploads only.
+  5. **`user` (Authenticated User — Default Least-Privilege Role):** Auto-provisioned in `public.user_roles` when a workspace already exists and the OAuth user has no role yet. Can sign in, view workspace status, and accept/decline their own email invitation; MUST NOT upload transactions, view ledger/insights, approve/reject, manage AI providers, or invite members.
+
+- **3-State First-Login & Workspace Onboarding Flow (Single-Business MVP):**
+  1. **No workspace exists (`public.workspaces` empty):** The first authenticated OAuth user creates the single business workspace (`POST /api/v1/workspace`) and atomically becomes `'owner'`.
+  2. **Workspace exists + unexpired `PENDING` invite matching verified email:** The user sees an Accept / Decline Invitation card and upgrades cleanly to the invited `role_code`.
+  3. **Workspace exists + no invite:** The user is provisioned as `'user'` (no dead-end "no role assigned" error) and sees a pending-invitation screen with Refresh Status and Sign out.
 
 - **Design Vibe:** **Modern Monochromatic & High-Precision Financial Ops UI** — Crisp `zinc`-based palette (Light mode default + full Dark mode), `bg-zinc-900` Primary CTA, `Inter` + `JetBrains Mono` (`tabular-nums` mandatory on all IDR figures, Debit/Credit columns, percentages, journal IDs, and timestamps), hairline borders (`border-zinc-200/80`), high information density.
 
@@ -71,15 +78,19 @@
     "metadata": { "tool_name": "analyze_income_expense_trend", "retry": 1 }
   }
   ```
-- **RBAC Permission Matrix:**
+- **RBAC Permission Matrix (5 Roles):**
 
-| Action / Endpoint | `owner` | `ops_manager` | `finance_staff` | `field_staff` |
-| :--- | :-: | :-: | :-: | :-: |
-| Upload transactions & view own uploads | Yes | Yes | Yes | Yes |
-| View all transactions, Ledger, Cashflow Insights | Yes | Yes | Yes | **No** |
-| Run `/agent/plan` & `/agent/what-if` | Yes | Yes | Yes | **No** |
-| View Approval Inbox, Episodic Memory, Audit Logs | Yes | Yes | Yes *(read-only)* | **No** |
-| **Approve / Reject** `pending_actions` & **AI Provider Settings** | **Yes** | **Yes** | **No** | **No** |
+| Action / Endpoint | `owner` | `ops_manager` | `finance_staff` | `field_staff` | `user` |
+| :--- | :-: | :-: | :-: | :-: | :-: |
+| Sign in (OAuth), `GET /api/v1/auth/me`, accept/decline own invite | Yes | Yes | Yes | Yes | Yes |
+| Create initial workspace (`POST /api/v1/workspace`, when none exists) | Yes *(first)* | — | — | — | Yes *(first)* |
+| Upload transactions & view own uploads | Yes | Yes | Yes | Yes | **No (`403`)** |
+| View all transactions, Ledger, Cashflow Insights | Yes | Yes | Yes | **No (`403`)** | **No (`403`)** |
+| Run `/agent/plan` & `/agent/what-if` | Yes | Yes | Yes | **No (`403`)** | **No (`403`)** |
+| View Approval Inbox, Episodic Memory, Audit Logs | Yes | Yes | Yes *(read-only)* | **No (`403`)** | **No (`403`)** |
+| **Approve / Reject** `pending_actions` | **Yes** | **Yes** | **No (`403`)** | **No (`403`)** | **No (`403`)** |
+| Manage workspace members & non-owner invitations (`/api/v1/workspace/*`) | **Yes** *(all)* | **Yes** *(non-owner invites)* | **No (`403`)** | **No (`403`)** | **No (`403`)** |
+| **AI Provider Settings** (`/api/v1/ai-providers`) & update workspace / change roles | **Yes** | **No (`403`)** | **No (`403`)** | **No (`403`)** | **No (`403`)** |
 
 ---
 
@@ -244,7 +255,7 @@ flowchart LR
 ---
 
 ## 8. Database Schema Blueprint (Supabase PostgreSQL 15+)
-1. **`public.users`, `public.roles`, `public.user_roles`:** Linked to `auth.users(id) ON DELETE CASCADE` via `on_auth_user_created` trigger (default role `'field_staff'`). Four seeded roles: `owner`, `ops_manager`, `finance_staff`, `field_staff`. No `social_account` table.
+1. **`public.users`, `public.roles`, `public.user_roles`, `public.workspaces`, `public.workspace_invitations`:** Linked to `auth.users(id) ON DELETE CASCADE` via `on_auth_user_created` trigger (no auto-role in trigger; backend provisions `'user'` when a workspace already exists). Five seeded roles: `owner`, `ops_manager`, `finance_staff`, `field_staff`, `user`. Single-business MVP enforced via `public.workspaces.singleton_key BOOLEAN UNIQUE CHECK (singleton_key = TRUE)`; email-based invitations stored in `public.workspace_invitations` with atomic `create_initial_workspace` and `accept_workspace_invitation` RPCs (`service_role` only). No `social_account` table and no `workspace_id` column added to existing financial tables.
 2. **`public.transactions`:** Stores raw rows verbatim in `raw_data jsonb`, with `upload_batch_id`, `row_number`, `raw_amount`, `duplicate_of`, `validation_status` (`raw | cleaned | ambiguous | duplicate | verified | rejected`), and `CHECK` constraint enforcing non-null `transaction_date`, `transaction_type`, and `amount > 0` once `cleaned` or `verified`.
 3. **`public.ledger`:** True double-entry bookkeeping with `journal_id`, `line_no`, non-unique `transaction_id`, `account_code`, `account_name`, `entry_type` (`debit | credit`), `amount numeric(15,2) > 0`, `approved_by`, and `UNIQUE (journal_id, line_no)`.
 4. **`public.cashflow_insights`:** Periodic summaries (`period_label UNIQUE`, `total_income`, `total_expense`, `net_profit`, `growth_rate_pct`, `trend_status`, `top_drivers jsonb`, `causal_summary`).
@@ -341,9 +352,9 @@ VERIFICATION BEFORE STOPPING:
   - LLM Client wrapper (`backend/app/llm/client.py`): Gemini primary (`google-genai`) + Groq automatic fallback (`groq`) + offline test stub.
   - AI Provider Settings API (`backend/app/features/settings/`): `GET /api/v1/settings/ai-provider` & `PATCH /api/v1/settings/ai-provider` (`owner`/`ops_manager` only) + `POST /api/v1/settings/ai-provider/test` (connectivity check returning latency & active model, never leaking API keys). Register Auth & Settings routers in `app/main.py`.
 - **`FE-1` (Fabian):**
-  - `frontend/src/pages/LoginPage.tsx` (Email/Password form + 1-click Demo Role Switcher for all 4 roles), `frontend/src/hooks/useAuth.ts`, and `frontend/src/components/features/auth/RoleGuard.tsx` wired into `App.tsx`.
+  - `frontend/src/pages/LoginPage.tsx` (OAuth-only Google sign-in + 3-state workspace onboarding: Create Workspace as Owner, Accept/Decline Invitation, or Pending Access), `frontend/src/hooks/useAuth.ts`, and `frontend/src/components/features/auth/RoleGuard.tsx` wired into `App.tsx`.
 - **`FE-2` (Ade):**
-  - Complete **AI Provider Settings Page (`/settings`)** (`frontend/src/pages/SettingsPage.tsx` & `frontend/src/components/features/settings/`): form for Primary Provider/Model (Gemini), Fallback Provider/Model (Groq), automatic fallback toggle, timeout (`5–60s`), max self-healing retries (`1–3`), masked API key status indicators, and real **"Test Provider Connection"** action.
+  - Complete **AI Provider Settings & Team Management Page (`/settings`)** (`frontend/src/pages/SettingsPage.tsx` & `frontend/src/components/features/settings/`): encrypted multi-AI provider routing (`owner` only) + Team & Invitations panel (`owner` & `ops_manager`).
 
 #### 2B. Copy-Paste AI Prompts — Phase 2
 

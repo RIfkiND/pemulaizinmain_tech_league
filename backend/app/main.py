@@ -27,6 +27,7 @@ from app.features.agents import router as agents_router
 from app.features.auth.jwt import TokenVerifier
 from app.features.auth.router import router as auth_router
 from app.features.health import router as health_router
+from app.features.workspace import router as workspace_router
 from app.log import configure_logging
 
 log = structlog.get_logger(__name__)
@@ -46,10 +47,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             statement_cache_size=resolved_settings.db_statement_cache_size,
         )
         try:
-            await asyncio.wait_for(database.connect(), timeout=3.0)
+            await asyncio.wait_for(database.connect(), timeout=15.0)
             log.info("database.connected")
         except Exception as exc:
-            log.warning("database.connect_failed", error=str(exc))
+            log.warning(
+                "database.connect_failed",
+                error_type=type(exc).__name__,
+                error=str(exc) or repr(exc),
+            )
         application.state.db = database
         try:
             yield
@@ -134,6 +139,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     application.include_router(health_router)
     application.include_router(auth_router)
+    application.include_router(workspace_router)
     application.include_router(agents_router)
     application.include_router(ai_provider_router)
     return application

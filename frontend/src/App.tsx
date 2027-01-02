@@ -102,11 +102,11 @@ function ProtectedWorkspace({
     )
   }
 
-  if (status === 'no_role') {
+  if (status === 'needs_setup' || status === 'pending_access' || status === 'no_role') {
     return <Navigate replace to="/login" />
   }
 
-  if (status !== 'authenticated' || !profile?.primary_role) {
+  if (status !== 'authenticated' || !profile?.primary_role || profile.primary_role === 'user') {
     const next = encodeURIComponent(`${location.pathname}${location.search}`)
     return <Navigate replace to={`/login?next=${next}`} />
   }
@@ -120,9 +120,12 @@ function ProtectedWorkspace({
     <WorkspaceLayout
       onSignOut={() => void handleSignOut()}
       onToggleTheme={onToggleTheme}
+      permissions={profile.permissions}
       role={profile.primary_role}
       theme={theme}
       userEmail={profile.email}
+      userName={profile.full_name}
+      workspaceName={profile.workspace?.name}
     />
   )
 }

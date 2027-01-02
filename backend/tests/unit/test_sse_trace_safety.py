@@ -179,13 +179,14 @@ def test_migration_chain_has_unique_sequential_prefixes_valid_sql_and_docker_mou
         "0005_atomic_approval_and_no_auto_role.sql",
         "0006_cashflow_summary_and_agent_runs.sql",
         "0007_immutable_audit_and_ledger_triggers.sql",
+        "0008_workspaces_invitations_and_user_role.sql",
     ]
     assert filenames == expected_filenames
 
-    # Verify unique sequential numeric prefixes 0001..0007
+    # Verify unique sequential numeric prefixes 0001..0008
     prefixes = [name.split("_", 1)[0] for name in filenames]
     assert len(prefixes) == len(set(prefixes))
-    assert prefixes == [f"{i:04d}" for i in range(1, 8)]
+    assert prefixes == [f"{i:04d}" for i in range(1, 9)]
 
     # Verify SQL hygiene across local shim + all 7 migrations
     for sql_path in [LOCAL_SHIM_FILE, *sql_files]:
