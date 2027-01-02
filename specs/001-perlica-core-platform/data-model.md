@@ -42,13 +42,17 @@ erDiagram
   - `updated_at timestamptz NOT NULL DEFAULT now()`
   - *Note:* Legacy `social_account` table from `docs/init.sql` is permanently removed.
 - **`public.roles`**:
-  - `code varchar(30) PRIMARY KEY` — seeded with `'owner'`, `'ops_manager'`, `'finance_staff'`, `'field_staff'`
+  - `code varchar(30) PRIMARY KEY` — seeded with `'owner'`, `'ops_manager'`, `'finance_staff'`, `'field_staff'`, `'user'` (5th role added in `0008_workspaces_invitations_and_user_role.sql`)
   - `description text NOT NULL`
 - **`public.user_roles`**:
   - `user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE`
   - `role_code varchar(30) NOT NULL REFERENCES public.roles(code) ON DELETE RESTRICT`
+  - `assigned_at timestamptz NOT NULL DEFAULT now()`
   - `PRIMARY KEY (user_id, role_code)`
-- **Trigger `on_auth_user_created`**: Automatically inserts a `public.users` profile and assigns default role `'field_staff'` in `public.user_roles` when a new `auth.users` row is created.
+- **Trigger `on_auth_user_created`**: Synchronizes `public.users` ONLY (never auto-assigns a role in the trigger). On `GET /api/v1/auth/me`, if a workspace already exists and the user has no `user_roles` row, backend provisions `'user'`; if no workspace exists yet, the first authenticated OAuth user creates the workspace via `create_initial_workspace(...)` and atomically becomes `'owner'`.
+- **`public.workspaces` & `public.workspace_invitations` (Migration `0008`)**:
+  - `public.workspaces`: single-business MVP row enforced via `singleton_key boolean NOT NULL DEFAULT true UNIQUE CHECK (singleton_key = true)`, storing `name`, `business_type`, `currency_code`, `created_by`. Existing financial tables do NOT add `workspace_id`.
+  - `public.workspace_invitations`: email-based invitations (`workspace_id`, lowercase trimmed `email`, `role_code`, `status` in `PENDING | ACCEPTED | REVOKED | EXPIRED`, `invited_by`, `accepted_by`, `accepted_at`, `expires_at`), with partial unique index on `(workspace_id, lower(btrim(email))) WHERE status = 'PENDING'` and atomic RPCs `create_initial_workspace` + `accept_workspace_invitation` (`service_role` only).
 
 ### 2.2. `public.upload_batches` (Migration `0003`)
 - `id uuid PRIMARY KEY DEFAULT gen_random_uuid()`

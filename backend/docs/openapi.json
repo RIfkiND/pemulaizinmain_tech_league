@@ -27,13 +27,139 @@
         }
       }
     },
+    "/api/v1/auth/oauth/{provider}": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Start Oauth",
+        "description": "Start Supabase OAuth flow and return authorization URL with signed state.",
+        "operationId": "start_oauth_api_v1_auth_oauth__provider__get",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Provider"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_OAuthStartOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/callback": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Oauth Callback",
+        "description": "Exchange OAuth authorization code via Supabase Auth, verify JWT, and sync profile.",
+        "operationId": "oauth_callback_api_v1_auth_callback_get",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_OAuthCallbackOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/me": {
       "get": {
         "tags": [
           "auth"
         ],
         "summary": "Get Auth Me",
-        "description": "Return the authenticated user's profile, assigned RBAC roles, and permission flags.",
+        "description": "Return authenticated user profile, workspace status, pending invites, and RBAC permissions.",
         "operationId": "get_auth_me_api_v1_auth_me_get",
         "responses": {
           "200": {
@@ -52,6 +178,428 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/workspace": {
+      "get": {
+        "tags": [
+          "workspace"
+        ],
+        "summary": "Get Workspace",
+        "description": "Return current single-business workspace metadata.",
+        "operationId": "get_workspace_api_v1_workspace_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_WorkspaceSummaryOut_"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "workspace"
+        ],
+        "summary": "Create Workspace",
+        "description": "Create the initial single business workspace and atomically promote creator to 'owner'.",
+        "operationId": "create_workspace_api_v1_workspace_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_WorkspaceCreateResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "workspace"
+        ],
+        "summary": "Update Workspace",
+        "description": "Update workspace name or business type (owner only).",
+        "operationId": "update_workspace_api_v1_workspace_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_WorkspaceSummaryOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/workspace/members": {
+      "get": {
+        "tags": [
+          "workspace"
+        ],
+        "summary": "List Workspace Members",
+        "description": "List workspace members and their active role_code (owner, ops_manager).",
+        "operationId": "list_workspace_members_api_v1_workspace_members_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_list_WorkspaceMemberOut__"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/workspace/members/{user_id}/role": {
+      "patch": {
+        "tags": [
+          "workspace"
+        ],
+        "summary": "Update Workspace Member Role",
+        "description": "Replace target member's role in public.user_roles (owner only; blocks demoting last owner).",
+        "operationId": "update_workspace_member_role_api_v1_workspace_members__user_id__role_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberRoleUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_WorkspaceMemberOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspace/invitations": {
+      "get": {
+        "tags": [
+          "workspace"
+        ],
+        "summary": "List Workspace Invitations",
+        "description": "List workspace invitations (owner, ops_manager).",
+        "operationId": "list_workspace_invitations_api_v1_workspace_invitations_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_list_WorkspaceInvitationOut__"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "workspace"
+        ],
+        "summary": "Create Workspace Invitation",
+        "description": "Create email invitation (owner: any non-'user' role; ops_manager: non-'owner' roles only).",
+        "operationId": "create_workspace_invitation_api_v1_workspace_invitations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceInvitationCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_WorkspaceInvitationOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/workspace/invitations/{invitation_id}": {
+      "delete": {
+        "tags": [
+          "workspace"
+        ],
+        "summary": "Revoke Workspace Invitation",
+        "description": "Revoke a PENDING invitation (owner, or ops_manager for non-owner invites).",
+        "operationId": "revoke_workspace_invitation_api_v1_workspace_invitations__invitation_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "invitation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Invitation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_InvitationDecisionResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspace/invitations/{invitation_id}/accept": {
+      "post": {
+        "tags": [
+          "workspace"
+        ],
+        "summary": "Accept Workspace Invitation",
+        "description": "Accept a PENDING unexpired invitation matching the authenticated user's verified email.",
+        "operationId": "accept_workspace_invitation_api_v1_workspace_invitations__invitation_id__accept_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "invitation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Invitation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_InvitationDecisionResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspace/invitations/{invitation_id}/decline": {
+      "post": {
+        "tags": [
+          "workspace"
+        ],
+        "summary": "Decline Workspace Invitation",
+        "description": "Decline a PENDING invitation matching the authenticated user's verified email.",
+        "operationId": "decline_workspace_invitation_api_v1_workspace_invitations__invitation_id__decline_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "invitation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Invitation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_InvitationDecisionResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/transactions/upload": {
@@ -1275,7 +1823,7 @@
           "updated_at"
         ],
         "title": "AIProviderOut",
-        "description": "Safe API response model — strictly omits raw, encrypted, and hashed API keys."
+        "description": "Safe API response model \u2014 strictly omits raw, encrypted, and hashed API keys."
       },
       "AIProviderTestResult": {
         "properties": {
@@ -1567,6 +2115,72 @@
         ],
         "title": "ApiResponse[HealthStatus]"
       },
+      "ApiResponse_InvitationDecisionResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "$ref": "#/components/schemas/InvitationDecisionResponse"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponse[InvitationDecisionResponse]"
+      },
+      "ApiResponse_OAuthCallbackOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "$ref": "#/components/schemas/OAuthCallbackOut"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponse[OAuthCallbackOut]"
+      },
+      "ApiResponse_OAuthStartOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "$ref": "#/components/schemas/OAuthStartOut"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponse[OAuthStartOut]"
+      },
       "ApiResponse_PlanResponse_": {
         "properties": {
           "success": {
@@ -1654,6 +2268,146 @@
           "data"
         ],
         "title": "ApiResponse[WhatIfResponse]"
+      },
+      "ApiResponse_WorkspaceCreateResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "$ref": "#/components/schemas/WorkspaceCreateResponse"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponse[WorkspaceCreateResponse]"
+      },
+      "ApiResponse_WorkspaceInvitationOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "$ref": "#/components/schemas/WorkspaceInvitationOut"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponse[WorkspaceInvitationOut]"
+      },
+      "ApiResponse_WorkspaceMemberOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "$ref": "#/components/schemas/WorkspaceMemberOut"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponse[WorkspaceMemberOut]"
+      },
+      "ApiResponse_WorkspaceSummaryOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "$ref": "#/components/schemas/WorkspaceSummaryOut"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponse[WorkspaceSummaryOut]"
+      },
+      "ApiResponse_list_WorkspaceInvitationOut__": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceInvitationOut"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponse[list[WorkspaceInvitationOut]]"
+      },
+      "ApiResponse_list_WorkspaceMemberOut__": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceMemberOut"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponse[list[WorkspaceMemberOut]]"
       },
       "ApiResponse_list_dict_str__Any___": {
         "properties": {
@@ -2027,6 +2781,197 @@
         ],
         "title": "HealthStatus"
       },
+      "InvitationDecisionResponse": {
+        "properties": {
+          "invitation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Invitation Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACCEPTED",
+              "REVOKED",
+              "EXPIRED"
+            ],
+            "title": "Status"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "owner",
+                  "ops_manager",
+                  "finance_staff",
+                  "field_staff",
+                  "user"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "workspace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "invitation_id",
+          "status"
+        ],
+        "title": "InvitationDecisionResponse"
+      },
+      "MemberRoleUpdateRequest": {
+        "properties": {
+          "role_code": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "ops_manager",
+              "finance_staff",
+              "field_staff",
+              "user"
+            ],
+            "title": "Role Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role_code"
+        ],
+        "title": "MemberRoleUpdateRequest"
+      },
+      "OAuthCallbackOut": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token"
+          },
+          "refresh_token": {
+            "type": "string",
+            "title": "Refresh Token"
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type",
+            "default": "bearer"
+          },
+          "expires_in": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires In"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserProfileOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "refresh_token",
+          "user"
+        ],
+        "title": "OAuthCallbackOut",
+        "description": "Response payload for GET /api/v1/auth/callback."
+      },
+      "OAuthStartOut": {
+        "properties": {
+          "authorization_url": {
+            "type": "string",
+            "title": "Authorization Url"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "authorization_url",
+          "state"
+        ],
+        "title": "OAuthStartOut",
+        "description": "Response payload for GET /api/v1/auth/oauth/{provider}."
+      },
+      "PendingInvitationOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "workspace_name": {
+            "type": "string",
+            "title": "Workspace Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "role_code": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "ops_manager",
+              "finance_staff",
+              "field_staff",
+              "user"
+            ],
+            "title": "Role Code"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "workspace_id",
+          "workspace_name",
+          "email",
+          "role_code",
+          "status",
+          "expires_at",
+          "created_at"
+        ],
+        "title": "PendingInvitationOut",
+        "description": "Pending workspace invitation summary for the signed-in user's verified email."
+      },
       "PermissionsSummary": {
         "properties": {
           "can_upload": {
@@ -2044,6 +2989,16 @@
           "can_approve": {
             "type": "boolean",
             "title": "Can Approve"
+          },
+          "can_manage_team": {
+            "type": "boolean",
+            "title": "Can Manage Team",
+            "default": false
+          },
+          "can_manage_ai_providers": {
+            "type": "boolean",
+            "title": "Can Manage Ai Providers",
+            "default": false
           }
         },
         "type": "object",
@@ -2223,6 +3178,24 @@
             "maxLength": 100,
             "title": "Full Name"
           },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "owner",
+                  "ops_manager",
+                  "finance_staff",
+                  "field_staff",
+                  "user"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
           "primary_role": {
             "anyOf": [
               {
@@ -2231,7 +3204,8 @@
                   "owner",
                   "ops_manager",
                   "finance_staff",
-                  "field_staff"
+                  "field_staff",
+                  "user"
                 ]
               },
               {
@@ -2247,7 +3221,8 @@
                 "owner",
                 "ops_manager",
                 "finance_staff",
-                "field_staff"
+                "field_staff",
+                "user"
               ]
             },
             "type": "array",
@@ -2255,6 +3230,33 @@
           },
           "permissions": {
             "$ref": "#/components/schemas/PermissionsSummary"
+          },
+          "workspace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "needs_workspace_setup": {
+            "type": "boolean",
+            "title": "Needs Workspace Setup",
+            "default": false
+          },
+          "can_create_workspace": {
+            "type": "boolean",
+            "title": "Can Create Workspace",
+            "default": false
+          },
+          "pending_invitations": {
+            "items": {
+              "$ref": "#/components/schemas/PendingInvitationOut"
+            },
+            "type": "array",
+            "title": "Pending Invitations"
           },
           "created_at": {
             "type": "string",
@@ -2474,6 +3476,323 @@
           "trace_events"
         ],
         "title": "WhatIfResponse"
+      },
+      "WorkspaceCreateRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "business_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Type"
+          },
+          "currency_code": {
+            "type": "string",
+            "maxLength": 10,
+            "minLength": 3,
+            "title": "Currency Code",
+            "default": "IDR"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "WorkspaceCreateRequest"
+      },
+      "WorkspaceCreateResponse": {
+        "properties": {
+          "workspace": {
+            "$ref": "#/components/schemas/WorkspaceSummaryOut"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "ops_manager",
+              "finance_staff",
+              "field_staff",
+              "user"
+            ],
+            "title": "Role",
+            "default": "owner"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workspace"
+        ],
+        "title": "WorkspaceCreateResponse"
+      },
+      "WorkspaceInvitationCreateRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 3,
+            "title": "Email"
+          },
+          "role_code": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "ops_manager",
+              "finance_staff",
+              "field_staff"
+            ],
+            "title": "Role Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "role_code"
+        ],
+        "title": "WorkspaceInvitationCreateRequest"
+      },
+      "WorkspaceInvitationOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "workspace_name": {
+            "type": "string",
+            "title": "Workspace Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "role_code": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "ops_manager",
+              "finance_staff",
+              "field_staff",
+              "user"
+            ],
+            "title": "Role Code"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACCEPTED",
+              "REVOKED",
+              "EXPIRED"
+            ],
+            "title": "Status"
+          },
+          "invited_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Invited By"
+          },
+          "accepted_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted By"
+          },
+          "accepted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "login_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "workspace_id",
+          "workspace_name",
+          "email",
+          "role_code",
+          "status",
+          "invited_by",
+          "expires_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "WorkspaceInvitationOut"
+      },
+      "WorkspaceMemberOut": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "role_code": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "ops_manager",
+              "finance_staff",
+              "field_staff",
+              "user"
+            ],
+            "title": "Role Code"
+          },
+          "assigned_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Assigned At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "email",
+          "full_name",
+          "role_code",
+          "assigned_at"
+        ],
+        "title": "WorkspaceMemberOut"
+      },
+      "WorkspaceSummaryOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "business_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Type"
+          },
+          "currency_code": {
+            "type": "string",
+            "title": "Currency Code",
+            "default": "IDR"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "WorkspaceSummaryOut",
+        "description": "Single-business workspace summary returned in /auth/me and /workspace."
+      },
+      "WorkspaceUpdateRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "business_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Type"
+          }
+        },
+        "type": "object",
+        "title": "WorkspaceUpdateRequest"
       }
     },
     "securitySchemes": {

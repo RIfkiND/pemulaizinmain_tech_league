@@ -18,8 +18,12 @@ export type AuthStatus =
   | 'loading'
   | 'unauthenticated'
   | 'authenticated'
+  | 'needs_setup'
+  | 'pending_access'
   | 'no_role'
   | 'error'
+
+export type OAuthProvider = 'google' | 'github'
 
 export interface AuthContextValue {
   user: AuthProfile | null
@@ -29,7 +33,7 @@ export interface AuthContextValue {
   session: Session | null
   errorMessage: string | null
   isConfigured: boolean
-  signIn: (email: string, password: string) => Promise<void>
+  signInWithOAuth: (provider?: OAuthProvider, nextPath?: string | null) => Promise<void>
   signInWithGoogle: (nextPath?: string | null) => Promise<void>
   signOut: () => Promise<void>
   switchDemoRole: (role: UserRole) => void
@@ -61,6 +65,7 @@ function demoProfile(role: UserRole): AuthProfile {
     ops_manager: 'Operations Manager',
     finance_staff: 'Finance Staff',
     field_staff: 'Field Staff',
+    user: 'Authenticated User',
   }
 
   return {
@@ -70,11 +75,24 @@ function demoProfile(role: UserRole): AuthProfile {
     primary_role: role,
     roles: [role],
     permissions: {
-      can_upload: true,
-      can_view_ledger: role !== 'field_staff',
-      can_run_agents: role !== 'field_staff',
+      can_upload: role !== 'user',
+      can_view_ledger: role !== 'field_staff' && role !== 'user',
+      can_run_agents: role !== 'field_staff' && role !== 'user',
       can_approve: role === 'owner' || role === 'ops_manager',
+      can_manage_team: role === 'owner' || role === 'ops_manager',
+      can_manage_ai_providers: role === 'owner',
     },
+    workspace: {
+      id: 'demo-workspace',
+      name: 'UD Berkah Jaya Distribusi',
+      business_type: 'Wholesale Distribution',
+      currency_code: 'IDR',
+      created_at: '2027-01-01T00:00:00.000Z',
+      updated_at: '2027-01-01T00:00:00.000Z',
+    },
+    needs_workspace_setup: false,
+    can_create_workspace: false,
+    pending_invitations: [],
     created_at: '2027-01-01T00:00:00.000Z',
     updated_at: '2027-01-01T00:00:00.000Z',
   }
@@ -137,7 +155,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       setProfile(loadedProfile)
-      setStatus(loadedProfile.roles.length === 0 ? 'no_role' : 'authenticated')
+      if (loadedProfile.needs_workspace_setup) {
+        setStatus('needs_setup')
+      } else if (
+        loadedProfile.roles.length === 0 ||
+        loadedProfile.primary_role === 'user'
+      ) {
+        setStatus('pending_access')
+      } else {
+        setStatus('authenticated')
+      }
     } catch (err) {
       setProfile(null)
       if (err instanceof ApiClientError && err.status === 401) {
@@ -188,63 +215,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [fetchBackendProfile])
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    setErrorMessage(null)
+  const signInWithOAuth = useCallback(
+    async (provider: OAuthProvider = 'google', nextPath?: string | null) => {
+      setErrorMessage(null)
 
-    if (isDemoMode) {
-      const role = getStoredDemoRole() ?? 'owner'
-      setProfile(demoProfile(role))
-      setStatus('authenticated')
-      return
-    }
+      if (!supabase || isDemoMode) {
+        setErrorMessage(
+          'OAuth sign-in requires VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, and VITE_DEMO_MODE=false.',
+        )
+        setStatus('error')
+        return
+      }
 
-    if (!supabase) {
-      setErrorMessage(
-        'Supabase Auth is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.',
-      )
-      setStatus('error')
-      return
-    }
+      setStatus('loading')
+      const safeNext = sanitizeInternalRedirect(nextPath, '/overview')
+      const callbackUrl = new URL('/auth/callback', window.location.origin)
+      callbackUrl.searchParams.set('next', safeNext)
 
-    setStatus('loading')
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) {
-      setErrorMessage(error.message)
-      setStatus('error')
-      return
-    }
-    setSession(data.session)
-    await fetchBackendProfile(data.session)
-  }, [fetchBackendProfile])
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: callbackUrl.toString(),
+        },
+      })
 
-  const signInWithGoogle = useCallback(async (nextPath?: string | null) => {
-    setErrorMessage(null)
+      if (error) {
+        setStatus('error')
+        setErrorMessage(error.message)
+      }
+    },
+    [],
+  )
 
-    if (!supabase || isDemoMode) {
-      setErrorMessage(
-        'Google sign-in is unavailable in demo mode or when Supabase is not configured.',
-      )
-      setStatus('error')
-      return
-    }
-
-    setStatus('loading')
-    const safeNext = sanitizeInternalRedirect(nextPath, '/overview')
-    const callbackUrl = new URL('/auth/callback', window.location.origin)
-    callbackUrl.searchParams.set('next', safeNext)
-
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: callbackUrl.toString(),
-      },
-    })
-
-    if (error) {
-      setStatus('error')
-      setErrorMessage(error.message)
-    }
-  }, [])
+  const signInWithGoogle = useCallback(
+    async (nextPath?: string | null) => signInWithOAuth('google', nextPath),
+    [signInWithOAuth],
+  )
 
   const signOut = useCallback(async () => {
     if (supabase && !isDemoMode) {
@@ -258,6 +264,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const switchDemoRole = useCallback((role: UserRole) => {
+    if (!isDemoMode) return
     window.localStorage.setItem(DEMO_ROLE_STORAGE_KEY, role)
     setErrorMessage(null)
     setSession(null)
@@ -294,7 +301,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       errorMessage,
       isConfigured: isSupabaseConfigured,
-      signIn,
+      signInWithOAuth,
       signInWithGoogle,
       signOut,
       switchDemoRole,
@@ -308,7 +315,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       status,
       session,
       errorMessage,
-      signIn,
+      signInWithOAuth,
       signInWithGoogle,
       signOut,
       switchDemoRole,

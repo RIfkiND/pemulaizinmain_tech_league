@@ -18,7 +18,7 @@ from app.agents.graph import PerlicaOrchestrator
 from app.agents.llm import PerlicaLLMClient, PostgresAIProviderRepository
 from app.agents.state import TraceBroker
 from app.config import Database, Settings
-from app.errors import BadRequest, NotFound, PolicyDenied, Unauthorized
+from app.errors import BadRequest, NotFound, Unauthorized
 from app.features.agents.schemas import (
     ActionDecisionResponse,
     ApproveActionRequest,
@@ -33,7 +33,9 @@ from app.features.agents.schemas import (
     WhatIfRequest,
     WhatIfResponse,
 )
-from app.features.auth.jwt import CurrentUser, Principal, TokenVerifier, bearer_scheme
+from app.features.auth.dependencies import require_roles
+from app.features.auth.jwt import TokenVerifier, bearer_scheme
+from app.features.auth.schemas import AuthenticatedUser
 from app.schemas import ApiResponse
 from app.tools.db_tools import InMemoryDBBackend, PerlicaDBTools, PostgresDBBackend
 
@@ -41,18 +43,18 @@ log = structlog.get_logger(__name__)
 
 router = APIRouter(prefix="/api/v1", tags=["agents"])
 
-UPLOAD_ALLOWED_ROLES: frozenset[str] = frozenset(
-    {"owner", "ops_manager", "finance_staff", "field_staff"}
-)
-ANALYSIS_ALLOWED_ROLES: frozenset[str] = frozenset({"owner", "ops_manager", "finance_staff"})
-APPROVAL_ALLOWED_ROLES: frozenset[str] = frozenset({"owner", "ops_manager"})
-
-
-def _check_role(user: Principal, allowed: frozenset[str]) -> None:
-    """Enforce RBAC matrix from plan.md Section 3."""
-    app_role = user.claims.get("app_role") or user.claims.get("user_role")
-    if app_role is not None and str(app_role) not in allowed:
-        raise PolicyDenied(f"Role '{app_role}' is not permitted to perform this action")
+UploadUser = Annotated[
+    AuthenticatedUser,
+    Depends(require_roles("owner", "ops_manager", "finance_staff", "field_staff")),
+]
+AnalysisUser = Annotated[
+    AuthenticatedUser,
+    Depends(require_roles("owner", "ops_manager", "finance_staff")),
+]
+ApprovalUser = Annotated[
+    AuthenticatedUser,
+    Depends(require_roles("owner", "ops_manager")),
+]
 
 
 def _parse_uploaded_rows(filename: str, content: bytes) -> list[dict[str, Any]]:
@@ -139,12 +141,11 @@ def _meta(request: Request) -> dict[str, str]:
 @router.post("/transactions/upload", response_model=ApiResponse[TransactionUploadResponse])
 async def upload_transactions(
     request: Request,
-    user: CurrentUser,
+    user: UploadUser,
     orchestrator: OrchestratorDep,
     file: Annotated[UploadFile, File(...)],
 ) -> ApiResponse[TransactionUploadResponse]:
     """Upload CSV/XLSX and store each row unchanged in `raw_data` with status `raw`."""
-    _check_role(user, UPLOAD_ALLOWED_ROLES)
     settings: Settings = request.app.state.settings
     filename = file.filename or "upload.csv"
     max_bytes = settings.max_upload_mb * 1024 * 1024
@@ -183,13 +184,12 @@ async def upload_transactions(
 @router.get("/agent/actions", response_model=ApiResponse[list[dict[str, Any]]])
 async def list_pending_actions(
     request: Request,
-    user: CurrentUser,
+    user: AnalysisUser,
     orchestrator: OrchestratorDep,
     status: Annotated[str | None, Query()] = None,
     action_type: Annotated[str | None, Query()] = None,
 ) -> ApiResponse[list[dict[str, Any]]]:
     """List pending HITL actions (owner, ops_manager, finance_staff)."""
-    _check_role(user, ANALYSIS_ALLOWED_ROLES)
     items = await orchestrator.db_tools.backend.list_pending_actions(
         status=status, action_type=action_type
     )
@@ -200,12 +200,11 @@ async def list_pending_actions(
 async def approve_action(
     action_id: uuid.UUID,
     request: Request,
-    user: CurrentUser,
+    user: ApprovalUser,
     orchestrator: OrchestratorDep,
     body: ApproveActionRequest | None = None,
 ) -> ApiResponse[ActionDecisionResponse]:
     """Atomically approve a pending action; reviewer identity comes strictly from verified JWT."""
-    _check_role(user, APPROVAL_ALLOWED_ROLES)
     resolution = body.model_dump(exclude_none=True) if body is not None else None
     result = await orchestrator.db_tools.backend.approve_pending_action(
         action_id=action_id,
@@ -228,12 +227,11 @@ async def approve_action(
 async def reject_action(
     action_id: uuid.UUID,
     request: Request,
-    user: CurrentUser,
+    user: ApprovalUser,
     orchestrator: OrchestratorDep,
     body: RejectActionRequest | None = None,
 ) -> ApiResponse[ActionDecisionResponse]:
     """Atomically reject a pending action; reviewer identity comes strictly from verified JWT."""
-    _check_role(user, APPROVAL_ALLOWED_ROLES)
     result = await orchestrator.db_tools.backend.reject_pending_action(
         action_id=action_id,
         reviewer_id=user.user_id,
@@ -254,16 +252,14 @@ async def reject_action(
 @router.get("/transactions", response_model=ApiResponse[list[dict[str, Any]]])
 async def list_transactions(
     request: Request,
-    user: CurrentUser,
+    user: UploadUser,
     orchestrator: OrchestratorDep,
     status: Annotated[str | None, Query()] = None,
 ) -> ApiResponse[list[dict[str, Any]]]:
     """List transactions (field_staff sees own uploads only; owner/ops_manager/finance_staff see all)."""
-    _check_role(user, UPLOAD_ALLOWED_ROLES)
     statuses = (status,) if status else None
     rows = await orchestrator.db_tools.backend.fetch_transactions(statuses=statuses)
-    app_role = str(user.claims.get("app_role") or user.claims.get("user_role") or "")
-    if app_role == "field_staff":
+    if user.primary_role == "field_staff":
         rows = [r for r in rows if str(r.get("uploaded_by")) == str(user.user_id)]
     return ApiResponse(success=True, data=rows, meta=_meta(request))
 
@@ -271,11 +267,10 @@ async def list_transactions(
 @router.get("/episodic-memory", response_model=ApiResponse[list[dict[str, Any]]])
 async def list_episodic_memory(
     request: Request,
-    user: CurrentUser,
+    user: AnalysisUser,
     orchestrator: OrchestratorDep,
 ) -> ApiResponse[list[dict[str, Any]]]:
     """List learned episodic memory keyword -> category rules (owner, ops_manager, finance_staff)."""
-    _check_role(user, ANALYSIS_ALLOWED_ROLES)
     rules = await orchestrator.db_tools.backend.fetch_episodic_memory()
     return ApiResponse(success=True, data=rules, meta=_meta(request))
 
@@ -283,14 +278,13 @@ async def list_episodic_memory(
 @router.get("/audit-logs", response_model=ApiResponse[list[dict[str, Any]]])
 async def list_audit_logs(
     request: Request,
-    user: CurrentUser,
+    user: AnalysisUser,
     orchestrator: OrchestratorDep,
     actor_type: Annotated[str | None, Query()] = None,
     event_name: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 100,
 ) -> ApiResponse[list[dict[str, Any]]]:
     """List chronological immutable audit logs (owner, ops_manager, finance_staff)."""
-    _check_role(user, ANALYSIS_ALLOWED_ROLES)
     logs = await orchestrator.db_tools.backend.list_audit_logs(
         actor_type=actor_type,
         event_name=event_name,
@@ -302,11 +296,10 @@ async def list_audit_logs(
 @router.get("/ledger", response_model=ApiResponse[list[dict[str, Any]]])
 async def get_ledger(
     request: Request,
-    user: CurrentUser,
+    user: AnalysisUser,
     orchestrator: OrchestratorDep,
 ) -> ApiResponse[list[dict[str, Any]]]:
     """View posted double-entry ledger entries (owner, ops_manager, finance_staff; denies field_staff)."""
-    _check_role(user, ANALYSIS_ALLOWED_ROLES)
     entries = await orchestrator.db_tools.backend.list_ledger_entries()
     return ApiResponse(success=True, data=entries, meta=_meta(request))
 
@@ -314,12 +307,11 @@ async def get_ledger(
 @router.get("/cashflow-insights", response_model=ApiResponse[list[dict[str, Any]]])
 async def get_cashflow_insights(
     request: Request,
-    user: CurrentUser,
+    user: AnalysisUser,
     orchestrator: OrchestratorDep,
     limit: Annotated[int, Query(ge=1, le=24)] = 6,
 ) -> ApiResponse[list[dict[str, Any]]]:
     """View periodic cashflow insights (owner, ops_manager, finance_staff; denies field_staff)."""
-    _check_role(user, ANALYSIS_ALLOWED_ROLES)
     insights = await orchestrator.db_tools.backend.fetch_cashflow_insights(limit=limit)
     return ApiResponse(success=True, data=insights, meta=_meta(request))
 
@@ -328,7 +320,7 @@ async def get_cashflow_insights(
 async def run_self_healing(
     body: HealRequest,
     request: Request,
-    user: CurrentUser,
+    user: UploadUser,
     orchestrator: OrchestratorDep,
 ) -> ApiResponse[HealResponse]:
     """Run Data Engineer self-healing workflow on raw transactions (all authenticated roles)."""
@@ -358,11 +350,10 @@ async def run_self_healing(
 async def run_diagnostic_plan(
     body: PlanRequest,
     request: Request,
-    user: CurrentUser,
+    user: AnalysisUser,
     orchestrator: OrchestratorDep,
 ) -> ApiResponse[PlanResponse]:
     """Run multi-agent diagnostic plan (Business Advisor -> Economist -> Business Advisor HITL)."""
-    _check_role(user, ANALYSIS_ALLOWED_ROLES)
     final_state = await orchestrator.run(
         run_type="diagnostic_plan",
         instruction=body.instruction,
@@ -389,11 +380,10 @@ async def run_diagnostic_plan(
 async def run_what_if(
     body: WhatIfRequest,
     request: Request,
-    user: CurrentUser,
+    user: AnalysisUser,
     orchestrator: OrchestratorDep,
 ) -> ApiResponse[WhatIfResponse]:
     """Run What-If simulation in the AST-validated restricted Python sandbox (5s timeout)."""
-    _check_role(user, ANALYSIS_ALLOWED_ROLES)
     final_state = await orchestrator.run(
         run_type="what_if",
         instruction=body.instruction,
@@ -429,11 +419,10 @@ async def run_what_if(
 async def save_episodic_memory_rule(
     body: EpisodicMemoryRuleRequest,
     request: Request,
-    user: CurrentUser,
+    user: ApprovalUser,
     orchestrator: OrchestratorDep,
 ) -> ApiResponse[EpisodicMemoryRuleResponse]:
     """Save a confirmed user category rule into `episodic_memory` (owner/ops_manager)."""
-    _check_role(user, APPROVAL_ALLOWED_ROLES)
     rule = await orchestrator.db_tools.save_confirmed_rule(
         keyword=body.keyword,
         assigned_category=body.assigned_category,

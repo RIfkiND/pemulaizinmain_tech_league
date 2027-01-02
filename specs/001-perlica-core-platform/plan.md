@@ -19,7 +19,7 @@ Build the PERLICA MVP inside the existing separated monorepo (`backend/` + `fron
 **Project Type**: Separated Monorepo Web Application (`backend/` + `frontend/`)  
 **Performance Goals**: End-to-end 25-row messy CSV reconciliation in < 3 minutes; sandbox execution hard-capped at `<= 5.0` seconds; live SSE trace streaming with zero dropped steps  
 **Constraints**: Render Free Tier 512 MB RAM ceiling; `MAX_UPLOAD_MB=5`, `MAX_UPLOAD_ROWS=2000`, `SELF_HEAL_MAX_RETRIES=3`, `SANDBOX_TIMEOUT_SECONDS=5`, `LLM_TIMEOUT_SECONDS=20`; `DB_STATEMENT_CACHE_SIZE=0` for Supavisor pooler compatibility  
-**Scale/Scope**: Single-company MSME workspace, 4 RBAC roles (`owner`, `ops_manager`, `finance_staff`, `field_staff`), 6 months synthetic data (July–December 2026), 6 core pages (`/login`, `/overview`, `/transactions`, `/ai-ops`, `/approvals`, `/ledger`, `/audit`)
+**Scale/Scope**: Single-company MSME workspace (`public.workspaces`), OAuth-only auth, 5 RBAC roles (`owner`, `ops_manager`, `finance_staff`, `field_staff`, `user`), email-based invitations (`public.workspace_invitations`), 6 months synthetic data (July–December 2026), core pages (`/login`, `/auth/callback`, `/overview`, `/transactions`, `/ai-ops`, `/what-if`, `/approvals`, `/ledger`, `/audit`, `/settings`)
 
 ## Constitution Check
 

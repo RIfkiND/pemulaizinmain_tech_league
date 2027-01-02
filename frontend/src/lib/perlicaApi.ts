@@ -9,6 +9,10 @@ import type {
   PendingAction,
   TransactionRow,
   TransactionStatus,
+  UserRole,
+  WorkspaceInvitation,
+  WorkspaceMember,
+  WorkspaceSummary,
 } from '../types/contracts'
 
 export interface BackendEnvelope<T> {
@@ -469,4 +473,114 @@ export async function testAiProvider(
   )
   if (!res.data) throw new Error('Provider test returned empty payload.')
   return res.data
+}
+
+export async function createInitialWorkspace(
+  payload: { name: string; business_type?: string | null; currency_code?: string },
+  getAccessToken: AccessTokenProvider,
+): Promise<{ workspace: WorkspaceSummary; role: UserRole }> {
+  const res = await apiRequest<
+    BackendEnvelope<{ workspace: WorkspaceSummary; role: UserRole }>
+  >(`${API_BASE_URL}/workspace`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    getAccessToken,
+  })
+  if (!res.data?.data) throw new Error('Workspace creation returned empty payload.')
+  return res.data.data
+}
+
+export async function fetchWorkspaceMembers(
+  getAccessToken: AccessTokenProvider,
+): Promise<WorkspaceMember[]> {
+  const res = await apiRequest<BackendEnvelope<WorkspaceMember[]>>(
+    `${API_BASE_URL}/workspace/members`,
+    { getAccessToken },
+  )
+  return res.data?.data ?? []
+}
+
+export async function updateWorkspaceMemberRole(
+  userId: string,
+  roleCode: UserRole,
+  getAccessToken: AccessTokenProvider,
+): Promise<WorkspaceMember> {
+  const res = await apiRequest<BackendEnvelope<WorkspaceMember>>(
+    `${API_BASE_URL}/workspace/members/${encodeURIComponent(userId)}/role`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role_code: roleCode }),
+      getAccessToken,
+    },
+  )
+  if (!res.data?.data) throw new Error('Member role update returned empty payload.')
+  return res.data.data
+}
+
+export async function fetchWorkspaceInvitations(
+  getAccessToken: AccessTokenProvider,
+): Promise<WorkspaceInvitation[]> {
+  const res = await apiRequest<BackendEnvelope<WorkspaceInvitation[]>>(
+    `${API_BASE_URL}/workspace/invitations`,
+    { getAccessToken },
+  )
+  return res.data?.data ?? []
+}
+
+export async function createWorkspaceInvitation(
+  payload: { email: string; role_code: Exclude<UserRole, 'user'> },
+  getAccessToken: AccessTokenProvider,
+): Promise<WorkspaceInvitation> {
+  const res = await apiRequest<BackendEnvelope<WorkspaceInvitation>>(
+    `${API_BASE_URL}/workspace/invitations`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      getAccessToken,
+    },
+  )
+  if (!res.data?.data) throw new Error('Invitation creation returned empty payload.')
+  return res.data.data
+}
+
+export async function revokeWorkspaceInvitation(
+  invitationId: string,
+  getAccessToken: AccessTokenProvider,
+): Promise<void> {
+  await apiRequest(
+    `${API_BASE_URL}/workspace/invitations/${encodeURIComponent(invitationId)}`,
+    {
+      method: 'DELETE',
+      getAccessToken,
+    },
+  )
+}
+
+export async function acceptWorkspaceInvitation(
+  invitationId: string,
+  getAccessToken: AccessTokenProvider,
+): Promise<void> {
+  await apiRequest(
+    `${API_BASE_URL}/workspace/invitations/${encodeURIComponent(invitationId)}/accept`,
+    {
+      method: 'POST',
+      getAccessToken,
+    },
+  )
+}
+
+export async function declineWorkspaceInvitation(
+  invitationId: string,
+  getAccessToken: AccessTokenProvider,
+): Promise<void> {
+  await apiRequest(
+    `${API_BASE_URL}/workspace/invitations/${encodeURIComponent(invitationId)}/decline`,
+    {
+      method: 'POST',
+      getAccessToken,
+    },
+  )
 }

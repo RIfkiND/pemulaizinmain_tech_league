@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     supabase_jwt_secret: SecretStr | None = None
     supabase_jwt_audience: str = "authenticated"
     supabase_jwt_issuer: str | None = None
+    supabase_oauth_redirect_url: str | None = None
+    supabase_oauth_state_secret: SecretStr | None = None
+    supabase_oauth_providers: str = "google"
+    supabase_auth_timeout_seconds: float = 10.0
 
     # App-layer AES-256-GCM master key (32-byte urlsafe base64)
     encryption_master_key: SecretStr | None = None
@@ -48,6 +52,14 @@ class Settings(BaseSettings):
     @property
     def cors_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def supabase_oauth_providers_list(self) -> list[str]:
+        return [
+            p.strip().lower()
+            for p in self.supabase_oauth_providers.split(",")
+            if p.strip()
+        ]
 
 
 @lru_cache

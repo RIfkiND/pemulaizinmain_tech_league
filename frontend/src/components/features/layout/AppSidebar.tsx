@@ -13,35 +13,87 @@ import {
 import { NavLink } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '../../../lib/cn'
-import type { UserRole } from '../../../types/contracts'
+import type { AuthPermissions, UserRole } from '../../../types/contracts'
 
 interface NavigationItem {
   label: string
   path: string
   icon: LucideIcon
-  roles: UserRole[]
+  isAllowed: (role: UserRole, permissions?: AuthPermissions) => boolean
 }
 
 const navigationItems: NavigationItem[] = [
-  { label: 'Overview', path: '/overview', icon: LayoutDashboard, roles: ['owner', 'ops_manager', 'finance_staff'] },
-  { label: 'Transactions', path: '/transactions', icon: ReceiptText, roles: ['owner', 'ops_manager', 'finance_staff', 'field_staff'] },
-  { label: 'AI operations', path: '/ai-ops', icon: CircleDot, roles: ['owner', 'ops_manager', 'finance_staff'] },
-  { label: 'What-if', path: '/what-if', icon: SlidersHorizontal, roles: ['owner', 'ops_manager', 'finance_staff'] },
-  { label: 'Approvals', path: '/approvals', icon: CheckCheck, roles: ['owner', 'ops_manager', 'finance_staff'] },
-  { label: 'Ledger', path: '/ledger', icon: BookOpen, roles: ['owner', 'ops_manager', 'finance_staff'] },
-  { label: 'Audit', path: '/audit', icon: ClipboardList, roles: ['owner', 'ops_manager', 'finance_staff'] },
-  { label: 'Settings', path: '/settings', icon: Settings, roles: ['owner'] },
+  {
+    label: 'Overview',
+    path: '/overview',
+    icon: LayoutDashboard,
+    isAllowed: (role, p) => (p ? p.can_view_ledger : role !== 'field_staff' && role !== 'user'),
+  },
+  {
+    label: 'Transactions',
+    path: '/transactions',
+    icon: ReceiptText,
+    isAllowed: (role, p) => (p ? p.can_upload : role !== 'user'),
+  },
+  {
+    label: 'AI operations',
+    path: '/ai-ops',
+    icon: CircleDot,
+    isAllowed: (role, p) => (p ? p.can_run_agents : role !== 'field_staff' && role !== 'user'),
+  },
+  {
+    label: 'What-if',
+    path: '/what-if',
+    icon: SlidersHorizontal,
+    isAllowed: (role, p) => (p ? p.can_run_agents : role !== 'field_staff' && role !== 'user'),
+  },
+  {
+    label: 'Approvals',
+    path: '/approvals',
+    icon: CheckCheck,
+    isAllowed: (role, p) => (p ? p.can_view_ledger : role !== 'field_staff' && role !== 'user'),
+  },
+  {
+    label: 'Ledger',
+    path: '/ledger',
+    icon: BookOpen,
+    isAllowed: (role, p) => (p ? p.can_view_ledger : role !== 'field_staff' && role !== 'user'),
+  },
+  {
+    label: 'Audit',
+    path: '/audit',
+    icon: ClipboardList,
+    isAllowed: (role, p) => (p ? p.can_view_ledger : role !== 'field_staff' && role !== 'user'),
+  },
+  {
+    label: 'Settings',
+    path: '/settings',
+    icon: Settings,
+    isAllowed: (role, p) =>
+      p
+        ? Boolean(p.can_manage_team || p.can_manage_ai_providers || role === 'owner' || role === 'ops_manager')
+        : role === 'owner' || role === 'ops_manager',
+  },
 ]
 
 interface AppSidebarProps {
   role: UserRole
+  permissions?: AuthPermissions
+  workspaceName?: string | null
   open: boolean
   onNavigate: () => void
   onClose: () => void
 }
 
-export function AppSidebar({ role, open, onNavigate, onClose }: AppSidebarProps) {
-  const visibleItems = navigationItems.filter((item) => item.roles.includes(role))
+export function AppSidebar({
+  role,
+  permissions,
+  workspaceName,
+  open,
+  onNavigate,
+  onClose,
+}: AppSidebarProps) {
+  const visibleItems = navigationItems.filter((item) => item.isAllowed(role, permissions))
 
   return (
     <aside
@@ -73,8 +125,8 @@ export function AppSidebar({ role, open, onNavigate, onClose }: AppSidebarProps)
           <X aria-hidden="true" size={19} />
         </button>
       </div>
-      <p className="mx-2.5 mb-3 mt-6 font-[var(--font-mono)] text-[11px] font-medium text-[var(--text-secondary)]">
-        Workspace preview
+      <p className="mx-2.5 mb-3 mt-6 truncate font-[var(--font-mono)] text-[11px] font-medium text-[var(--text-secondary)]">
+        {workspaceName || 'PERLICA Workspace'}
       </p>
       <nav aria-label="Primary">
         <ul className="m-0 grid list-none gap-1 p-0">

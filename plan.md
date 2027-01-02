@@ -36,13 +36,21 @@ Model sources: [Gemini deprecations](https://ai.google.dev/gemini-api/docs/depre
  
 **Accuracy.** Numbers come from code, never from model text. Money uses `Decimal`. Generated code can still be wrong, so cleaned totals are checked against the source rows.
  
-**Roles (proposed).**
- 
-| Action | owner | ops_manager | finance_staff | field_staff |
-| :--- | :-: | :-: | :-: | :-: |
-| Upload transactions | Yes | Yes | Yes | Yes |
-| View ledger and insights | Yes | Yes | Yes | No |
-| Approve or reject | Yes | Yes | No | No |
+**Auth & Workspace Onboarding (OAuth-only, single-business MVP).** Authentication MUST be OAuth-only via Supabase Auth (Google PKCE); email/password login, local signup, and password reset are out of scope. Actor/reviewer identity MUST come strictly from verified JWT claims + `public.user_roles`.
+- **No workspace exists:** First authenticated OAuth user creates the single workspace (`POST /api/v1/workspace`, locked by `singleton_key = TRUE`) and atomically becomes `'owner'`.
+- **Workspace exists + unexpired `PENDING` invite for verified email:** User accepts the invite (`POST /api/v1/workspace/invitations/{id}/accept`) to receive the invited role (DB-backed, no SMTP required for MVP).
+- **Workspace exists + no invite:** User is provisioned as `'user'` (least-privilege default; no dead-end error) and sees a clean pending-access screen.
+
+**Roles (5 roles in `public.roles`).**
+
+| Action | owner | ops_manager | finance_staff | field_staff | user |
+| :--- | :-: | :-: | :-: | :-: | :-: |
+| Sign in (OAuth), `/auth/me`, accept/decline own invite | Yes | Yes | Yes | Yes | Yes |
+| Upload transactions | Yes | Yes | Yes | Yes | No |
+| View ledger and insights | Yes | Yes | Yes | No | No |
+| Approve or reject | Yes | Yes | No | No | No |
+| Invite non-owner members & view members | Yes | Yes | No | No | No |
+| Manage AI providers, workspace settings & member roles | Yes | No | No | No | No |
  
 ## 4. Schedule
  
@@ -84,6 +92,9 @@ Give these to an AI coding tool one at a time, with this file and `README.md` as
  
 ## 6. Acceptance checks
  
+- First authenticated OAuth user creates the single workspace and becomes `owner`; a second creation attempt returns `409 Conflict`.
+- Uninvited OAuth users auto-receive `user` role and receive `403` on financial/admin endpoints; accepting an email invite atomically upgrades their single active role.
+- `ops_manager` cannot invite `owner`; demoting the last remaining `owner` returns `409 Conflict`.
 - A messy CSV is cleaned, and unclear rows are asked about rather than guessed.
 - Approving the same action twice posts only once.
 - A field_staff user cannot approve.

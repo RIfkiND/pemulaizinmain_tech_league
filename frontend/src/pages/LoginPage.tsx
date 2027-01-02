@@ -1,26 +1,20 @@
-import { zodResolver } from '@hookform/resolvers/zod'
-import { Eye, EyeOff, Moon, Sun } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Moon, Sun } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { z } from 'zod'
 import { ErrorBanner } from '../components/shared/ErrorBanner'
+import { Badge } from '../components/ui/Badge'
+import { Button } from '../components/ui/Button'
+import { Input } from '../components/ui/Input'
 import { useAuth } from '../hooks/useAuth'
-import { isDemoMode } from '../lib/supabaseClient'
-import { sanitizeInternalRedirect } from '../lib/authRedirect'
 import { useTheme } from '../hooks/useTheme'
+import { sanitizeInternalRedirect } from '../lib/authRedirect'
+import {
+  acceptWorkspaceInvitation,
+  createInitialWorkspace,
+  declineWorkspaceInvitation,
+} from '../lib/perlicaApi'
+import { isDemoMode } from '../lib/supabaseClient'
 import type { UserRole } from '../types/contracts'
-
-const loginSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .min(1, 'Email is required.')
-    .email('Enter a valid email address.'),
-  password: z.string().min(6, 'Password must be at least 6 characters.'),
-})
-
-type LoginValues = z.infer<typeof loginSchema>
 
 const demoRoles: Array<{
   role: UserRole
@@ -49,40 +43,53 @@ function GoogleMark() {
   )
 }
 
+function resolveOAuthQueryError(
+  errorCode: string | null,
+  errorDescription: string | null,
+): string | null {
+  if (!errorCode) return null
+  if (errorCode === 'access_denied') {
+    return 'Google sign-in was cancelled. You can try again whenever you are ready.'
+  }
+  return errorDescription || 'Google sign-in could not be completed. Please try again.'
+}
+
 export function LoginPage() {
   const navigate = useNavigate()
   const { theme, toggleTheme } = useTheme()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const {
     status,
     profile,
     isLoading,
     errorMessage,
     isConfigured,
-    signIn,
     signInWithGoogle,
     signOut,
     switchDemoRole,
+    refreshProfile,
+    getAccessToken,
     clearError,
   } = useAuth()
-  const [isSubmitting, setIsSubmitting] = useState(false)
+
   const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
+  const [workspaceName, setWorkspaceName] = useState('')
+  const [businessType, setBusinessType] = useState('')
+  const [currencyCode, setCurrencyCode] = useState('IDR')
+  const [actionBusy, setActionBusy] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const nextParam = searchParams.get('next')
   const safeNext = sanitizeInternalRedirect(nextParam, '/overview')
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<LoginValues>({
-    resolver: zodResolver(loginSchema),
-    mode: 'onBlur',
-  })
+  const queryError = resolveOAuthQueryError(
+    searchParams.get('error'),
+    searchParams.get('error_description'),
+  )
+  const displayError = actionError ?? errorMessage ?? queryError
 
   useEffect(() => {
     if (status !== 'authenticated' || !profile?.primary_role) return
+    if (profile.primary_role === 'user') return
 
     if (profile.primary_role === 'field_staff') {
       void navigate('/transactions', { replace: true })
@@ -92,17 +99,19 @@ export function LoginPage() {
     void navigate(nextParam ? safeNext : '/overview', { replace: true })
   }, [status, profile, navigate, nextParam, safeNext])
 
-  async function submitLogin(values: LoginValues): Promise<void> {
-    setIsSubmitting(true)
+  function dismissError(): void {
+    setActionError(null)
     clearError()
-    try {
-      await signIn(values.email, values.password)
-    } finally {
-      setIsSubmitting(false)
+    if (searchParams.has('error') || searchParams.has('error_description')) {
+      const nextParams = new URLSearchParams(searchParams)
+      nextParams.delete('error')
+      nextParams.delete('error_description')
+      setSearchParams(nextParams, { replace: true })
     }
   }
 
   async function submitGoogleLogin(): Promise<void> {
+    dismissError()
     setIsGoogleSubmitting(true)
     try {
       await signInWithGoogle(safeNext)
@@ -111,12 +120,70 @@ export function LoginPage() {
     }
   }
 
+  async function handleCreateWorkspace(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault()
+    if (!workspaceName.trim()) {
+      setActionError('Enter a workspace or business name to continue.')
+      return
+    }
+    setActionError(null)
+    setActionBusy(true)
+    try {
+      await createInitialWorkspace(
+        {
+          name: workspaceName.trim(),
+          business_type: businessType.trim() || null,
+          currency_code: currencyCode.trim().toUpperCase() || 'IDR',
+        },
+        getAccessToken,
+      )
+      await refreshProfile()
+      void navigate('/overview', { replace: true })
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Could not create the workspace.',
+      )
+    } finally {
+      setActionBusy(false)
+    }
+  }
+
+  async function handleAcceptInvitation(invitationId: string): Promise<void> {
+    setActionError(null)
+    setActionBusy(true)
+    try {
+      await acceptWorkspaceInvitation(invitationId, getAccessToken)
+      await refreshProfile()
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Could not accept this workspace invitation.',
+      )
+    } finally {
+      setActionBusy(false)
+    }
+  }
+
+  async function handleDeclineInvitation(invitationId: string): Promise<void> {
+    setActionError(null)
+    setActionBusy(true)
+    try {
+      await declineWorkspaceInvitation(invitationId, getAccessToken)
+      await refreshProfile()
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Could not decline this workspace invitation.',
+      )
+    } finally {
+      setActionBusy(false)
+    }
+  }
+
   function enterDemo(role: UserRole): void {
-    clearError()
+    dismissError()
     switchDemoRole(role)
   }
 
-  const showLoading = isLoading || isSubmitting
+  const pendingInvites = profile?.pending_invitations ?? []
 
   return (
     <div className="grid h-dvh min-h-0 overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)] lg:grid-cols-[minmax(0,1.08fr)_minmax(440px,0.92fr)]">
@@ -189,9 +256,10 @@ export function LoginPage() {
             <Sun aria-hidden="true" size={18} />
           )}
         </button>
+
         <section
           aria-labelledby="login-heading"
-          className="my-auto w-full max-w-[440px] shrink-0"
+          className="my-auto w-full max-w-[460px] shrink-0"
         >
           <Link
             aria-label="PERLICA home"
@@ -202,180 +270,271 @@ export function LoginPage() {
             <span>PERLICA</span>
           </Link>
 
-          <div>
-            <p className="m-0 mb-2 text-sm font-semibold text-[#006BB8]">Workspace sign in</p>
-            <h1
-              className="m-0 text-balance text-3xl font-bold tracking-tight text-[var(--text-primary)]"
-              id="login-heading"
-            >
-              Your Market Finance Agent
-            </h1>
-            <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
-              Sign in to review ledger entries, cash-flow forecasts, and pending approvals.
-            </p>
-          </div>
-
-          {status === 'no_role' && profile ? (
-            <div className="mt-7 border-l-4 border-amber-500 bg-amber-50 px-4 py-4 text-sm text-[#92400E]">
-              <p className="m-0 font-semibold">Role assignment required</p>
-              <p className="mt-1 mb-0 leading-relaxed">
-                Your account is signed in, but no workspace role is assigned.
+          {status === 'needs_setup' && profile ? (
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 sm:p-8">
+              <p className="m-0 mb-2 font-[var(--font-mono)] text-xs font-semibold uppercase tracking-[0.08em] text-[#006BB8]">
+                Initial workspace setup
               </p>
-              <button
-                className="mt-3 min-h-11 text-sm font-semibold text-[#92400E] underline"
-                onClick={() => void signOut()}
-                type="button"
+              <h1
+                className="m-0 text-balance text-2xl font-bold tracking-tight text-[var(--text-primary)]"
+                id="login-heading"
               >
-                Sign out
-              </button>
-            </div>
-          ) : (
-            <>
-              {errorMessage && (
-                <div className="mt-6">
+                Create Your PERLICA Workspace
+              </h1>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+                Signed in as{' '}
+                <span className="font-[var(--font-mono)] text-xs text-[var(--text-primary)]">
+                  {profile.email}
+                </span>
+                . Set up your single business workspace to become the workspace owner.
+              </p>
+
+              {displayError && (
+                <div className="mt-5">
                   <ErrorBanner
-                    message={errorMessage}
-                    onDismiss={clearError}
-                    title="Sign-in could not be completed"
+                    message={displayError}
+                    onDismiss={dismissError}
+                    title="Workspace setup failed"
                   />
                 </div>
               )}
 
               <form
-                className="mt-7 grid gap-5"
-                noValidate
-                onSubmit={(event) => void handleSubmit(submitLogin)(event)}
+                className="mt-6 grid gap-4"
+                onSubmit={(e) => void handleCreateWorkspace(e)}
               >
-                <div className="grid gap-2">
-                  <label
-                    className="text-sm font-semibold text-[var(--text-primary)]"
-                    htmlFor="email"
-                  >
-                    Email
-                  </label>
-                  <input
-                    aria-describedby={errors.email ? 'email-error' : undefined}
-                    aria-invalid={Boolean(errors.email)}
-                    autoComplete="email"
-                    className="min-h-11 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-secondary)] focus:border-[#006BB8]"
-                    id="email"
-                    inputMode="email"
-                    placeholder="name@company.com"
-                    type="email"
-                    {...register('email')}
-                  />
-                  {errors.email && (
-                    <p className="m-0 text-xs font-semibold text-[#BE123C]" id="email-error">
-                      {errors.email.message}
-                    </p>
-                  )}
-                </div>
-
-                <div className="grid gap-2">
-                  <div className="flex items-center justify-between gap-4">
-                    <label
-                      className="text-sm font-semibold text-[var(--text-primary)]"
-                      htmlFor="password"
-                    >
-                      Password
-                    </label>
-                    <button
-                      aria-controls="password"
-                      aria-expanded={showPassword}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-[#006BB8]"
-                      onClick={() => setShowPassword((value) => !value)}
-                      type="button"
-                    >
-                      {showPassword ? (
-                        <EyeOff aria-hidden="true" size={18} />
-                      ) : (
-                        <Eye aria-hidden="true" size={18} />
-                      )}
-                      <span>{showPassword ? 'Hide' : 'Show'}</span>
-                    </button>
-                  </div>
-                  <input
-                    aria-describedby={errors.password ? 'password-error' : undefined}
-                    aria-invalid={Boolean(errors.password)}
-                    autoComplete="current-password"
-                    className="min-h-11 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[#006BB8]"
-                    id="password"
-                    type={showPassword ? 'text' : 'password'}
-                    {...register('password')}
-                  />
-                  {errors.password && (
-                    <p className="m-0 text-xs font-semibold text-[#BE123C]" id="password-error">
-                      {errors.password.message}
-                    </p>
-                  )}
-                </div>
-
-                <button
-                  className="pixel-frame mt-1 inline-flex min-h-11 w-full items-center justify-center gap-3 bg-[var(--color-primary)] px-4 py-3 text-sm font-bold text-[var(--bg-canvas)] transition-[background-color] duration-150 hover:bg-[var(--color-primary-hover)] disabled:cursor-not-allowed disabled:opacity-55"
-                  disabled={showLoading}
-                  type="submit"
-                >
-                  {showLoading && (
-                    <span aria-hidden="true" className="pixel-loader" />
-                  )}
-                  <span>{showLoading ? 'Signing in...' : 'Sign in to workspace'}</span>
-                </button>
+                <Input
+                  disabled={actionBusy}
+                  id="workspace-name"
+                  label="Workspace / Business name"
+                  onChange={(e) => setWorkspaceName(e.currentTarget.value)}
+                  placeholder="UD Berkah Jaya Distribusi"
+                  required
+                  value={workspaceName}
+                />
+                <Input
+                  disabled={actionBusy}
+                  id="workspace-business-type"
+                  label="Business type (optional)"
+                  onChange={(e) => setBusinessType(e.currentTarget.value)}
+                  placeholder="Wholesale Distribution"
+                  value={businessType}
+                />
+                <Input
+                  disabled={actionBusy}
+                  id="workspace-currency"
+                  label="Default currency"
+                  onChange={(e) => setCurrencyCode(e.currentTarget.value)}
+                  value={currencyCode}
+                />
+                <Button disabled={actionBusy} type="submit" variant="primary">
+                  {actionBusy ? 'Creating workspace...' : 'Create workspace & continue as Owner'}
+                </Button>
               </form>
 
-              <div className="mt-5 grid gap-3">
-                <div className="flex items-center gap-3" aria-hidden="true">
-                  <span className="h-px flex-1 bg-[var(--border-subtle)]" />
-                  <span className="text-xs font-medium text-[var(--text-secondary)]">or</span>
-                  <span className="h-px flex-1 bg-[var(--border-subtle)]" />
-                </div>
+              <div className="mt-5 border-t border-[var(--border-subtle)] pt-4">
                 <button
-                  className="inline-flex min-h-11 w-full items-center justify-center gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 text-sm font-semibold text-[var(--text-primary)] transition-[border-color,background-color] duration-150 hover:border-[#57C1FF] hover:bg-[var(--color-primary-soft)] disabled:cursor-not-allowed disabled:opacity-55"
-                  disabled={!isConfigured || isLoading || isGoogleSubmitting}
+                  className="inline-flex min-h-10 items-center text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  onClick={() => void signOut()}
+                  type="button"
+                >
+                  Sign out
+                </button>
+              </div>
+            </div>
+          ) : (status === 'pending_access' || status === 'no_role') && profile ? (
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="m-0 font-[var(--font-mono)] text-xs font-semibold uppercase tracking-[0.08em] text-[#006BB8]">
+                  Workspace access
+                </p>
+                <Badge tone="neutral">
+                  <span className="font-[var(--font-mono)]">user</span>
+                </Badge>
+              </div>
+
+              <h1
+                className="m-0 mt-2 text-balance text-2xl font-bold tracking-tight text-[var(--text-primary)]"
+                id="login-heading"
+              >
+                {profile.workspace?.name ?? 'PERLICA Workspace'}
+              </h1>
+              <p className="mt-2 font-[var(--font-mono)] text-xs text-[var(--text-secondary)]">
+                {profile.email}
+              </p>
+
+              {displayError && (
+                <div className="mt-5">
+                  <ErrorBanner
+                    message={displayError}
+                    onDismiss={dismissError}
+                    title="Workspace invitation error"
+                  />
+                </div>
+              )}
+
+              {pendingInvites.length > 0 ? (
+                <div className="mt-6 grid gap-3">
+                  {pendingInvites.map((invite) => (
+                    <div
+                      className="rounded-lg border border-[#BCE6FF] bg-[var(--color-primary-soft)] p-4"
+                      key={invite.id}
+                    >
+                      <p className="m-0 text-sm font-semibold text-[var(--text-primary)]">
+                        You have a workspace invitation
+                      </p>
+                      <p className="mt-1 mb-0 text-xs leading-relaxed text-[var(--text-secondary)]">
+                        Workspace:{' '}
+                        <span className="font-semibold text-[var(--text-primary)]">
+                          {invite.workspace_name}
+                        </span>{' '}
+                        · Role:{' '}
+                        <span className="font-[var(--font-mono)] font-semibold text-[#006BB8]">
+                          {invite.role_code}
+                        </span>
+                      </p>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <Button
+                          disabled={actionBusy}
+                          onClick={() => void handleAcceptInvitation(invite.id)}
+                          variant="primary"
+                        >
+                          {actionBusy ? 'Accepting...' : 'Accept Invitation'}
+                        </Button>
+                        <Button
+                          disabled={actionBusy}
+                          onClick={() => void handleDeclineInvitation(invite.id)}
+                          variant="quiet"
+                        >
+                          Decline
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="mt-6 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4 text-sm text-[var(--text-secondary)]">
+                  <p className="m-0 font-semibold text-[var(--text-primary)]">
+                    Pending workspace invitation
+                  </p>
+                  <p className="mt-1.5 mb-0 leading-relaxed">
+                    Your account has basic <span className="font-[var(--font-mono)]">user</span>{' '}
+                    access. Ask your business owner to invite{' '}
+                    <span className="font-[var(--font-mono)] text-xs text-[var(--text-primary)]">
+                      {profile.email}
+                    </span>{' '}
+                    from Workspace Settings, then refresh your status.
+                  </p>
+                </div>
+              )}
+
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
+                <Button
+                  disabled={actionBusy}
+                  onClick={() => void refreshProfile()}
+                  variant="secondary"
+                >
+                  Refresh status
+                </Button>
+                <Button
+                  disabled={actionBusy}
+                  onClick={() => void signOut()}
+                  variant="quiet"
+                >
+                  Sign out
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 sm:p-8">
+              <p className="m-0 mb-2 font-[var(--font-mono)] text-xs font-semibold uppercase tracking-[0.08em] text-[#006BB8]">
+                Workspace sign in
+              </p>
+              <h1
+                className="m-0 text-balance text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl"
+                id="login-heading"
+              >
+                Sign in to PERLICA
+              </h1>
+              <p className="mt-2.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                Authenticate with your Google workspace account to review ledgers, cash-flow
+                diagnostics, and pending approvals.
+              </p>
+
+              {displayError && (
+                <div className="mt-6">
+                  <ErrorBanner
+                    message={displayError}
+                    onDismiss={dismissError}
+                    title="Sign-in could not be completed"
+                  />
+                </div>
+              )}
+
+              <div className="mt-6 grid gap-3">
+                <button
+                  className="pixel-hover inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-3 text-sm font-semibold text-[var(--text-primary)] transition-[border-color,background-color] duration-150 hover:border-[#0099FF] hover:bg-[var(--color-primary-soft)] disabled:cursor-not-allowed disabled:opacity-55"
+                  disabled={!isConfigured || isLoading || isGoogleSubmitting || isDemoMode}
                   onClick={() => void submitGoogleLogin()}
                   type="button"
                 >
-                  {isGoogleSubmitting ? (
+                  {isLoading || isGoogleSubmitting ? (
                     <span aria-hidden="true" className="pixel-loader" />
                   ) : (
                     <GoogleMark />
                   )}
-                  <span>{isGoogleSubmitting ? 'Opening Google...' : 'Continue with Google'}</span>
+                  <span>
+                    {isGoogleSubmitting
+                      ? 'Redirecting to Google...'
+                      : isLoading
+                        ? 'Checking session...'
+                        : 'Continue with Google'}
+                  </span>
                 </button>
+
+                {!isConfigured && !isDemoMode && (
+                  <p className="m-0 text-xs text-[var(--text-secondary)]">
+                    Configure <span className="font-mono">VITE_SUPABASE_URL</span> and{' '}
+                    <span className="font-mono">VITE_SUPABASE_ANON_KEY</span> to enable Google
+                    OAuth.
+                  </p>
+                )}
               </div>
-            </>
+
+              <div className="mt-6 border-t border-[var(--border-subtle)] pt-4">
+                <Link
+                  className="inline-flex min-h-10 items-center text-sm font-medium text-[#006BB8] no-underline hover:underline"
+                  to="/"
+                >
+                  Back to PERLICA home
+                </Link>
+              </div>
+            </div>
           )}
 
-          <div className="mt-8 border-t border-[var(--border-subtle)] pt-6">
-            <div className="flex items-end justify-between gap-4">
-              <div>
-                <h2 className="m-0 text-sm font-bold text-[var(--text-primary)]">
-                  Quick Demo Role Access
-                </h2>
-                <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                  Competition preview with instant role switching.
-                </p>
+          {isDemoMode && (
+            <div className="mt-6 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+              <h2 className="m-0 text-sm font-bold text-[var(--text-primary)]">
+                Offline Demo Preview
+              </h2>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                Enabled because VITE_DEMO_MODE=true. Switch roles without a live OAuth session.
+              </p>
+              <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {demoRoles.map(({ role, title, detail }) => (
+                  <button
+                    className="flex min-h-[68px] flex-col items-start justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-left transition-[border-color,background-color] duration-150 hover:border-[#0099FF] hover:bg-[var(--color-primary-soft)]"
+                    key={role}
+                    onClick={() => enterDemo(role)}
+                    type="button"
+                  >
+                    <span className="text-sm font-bold text-[var(--text-primary)]">{title}</span>
+                    <span className="mt-0.5 text-xs text-[var(--text-secondary)]">{detail}</span>
+                  </button>
+                ))}
               </div>
-              {!isDemoMode && (
-                <span className="text-xs font-semibold text-[var(--text-secondary)]">
-                  Live auth active
-                </span>
-              )}
             </div>
-            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {demoRoles.map(({ role, title, detail }) => (
-                <button
-                  className="flex min-h-[72px] flex-col items-start justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-3 text-left transition-[border-color,background-color] duration-150 hover:border-[#57C1FF] hover:bg-[var(--color-primary-soft)]"
-                  key={role}
-                  onClick={() => enterDemo(role)}
-                  type="button"
-                >
-                  <span className="text-sm font-bold text-[var(--text-primary)]">{title}</span>
-                  <span className="mt-1 text-xs text-[var(--text-secondary)]">{detail}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+          )}
         </section>
       </main>
     </div>

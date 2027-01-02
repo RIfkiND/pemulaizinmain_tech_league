@@ -69,6 +69,8 @@ async def test_auth_me_never_auto_assigns_role_to_new_user() -> None:
             "can_view_ledger": False,
             "can_run_agents": False,
             "can_approve": False,
+            "can_manage_team": False,
+            "can_manage_ai_providers": False,
         }
 
 

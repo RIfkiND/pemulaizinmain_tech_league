@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { SettingsGovernanceSection } from '../components/features/settings/SettingsGovernanceSection'
+import { TeamInvitationsSection } from '../components/features/settings/TeamInvitationsSection'
 import { EmptyState } from '../components/shared/EmptyState'
 import { ErrorBanner } from '../components/shared/ErrorBanner'
 import { PageHeader } from '../components/shared/PageHeader'
@@ -32,15 +33,14 @@ const PROVIDER_STATUS_TONE: Record<AIProviderRecord['status'], BadgeTone> = {
 
 export function SettingsPage() {
   const { getAccessToken, profile } = useAuth()
+  const isOwner = profile?.primary_role === 'owner'
   const [providers, setProviders] = useState<AIProviderRecord[]>([])
-  const [isLoading, setIsLoading] = useState(true)
+  const [isLoading, setIsLoading] = useState(isOwner)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [keyDrafts, setKeyDrafts] = useState<Record<string, string>>({})
   const [busyId, setBusyId] = useState<string | null>(null)
   const [testResults, setTestResults] = useState<Record<string, AIProviderTestResponse>>({})
-
-  const isOwner = profile?.primary_role === 'owner'
 
   const loadProviders = useCallback(async () => {
     setIsLoading(true)
@@ -60,6 +60,7 @@ export function SettingsPage() {
   }, [getAccessToken])
 
   useEffect(() => {
+    if (!isOwner) return
     let active = true
     async function init() {
       try {
@@ -81,7 +82,7 @@ export function SettingsPage() {
     return () => {
       active = false
     }
-  }, [getAccessToken])
+  }, [getAccessToken, isOwner])
 
   async function handleSaveKey(provider: AIProviderRecord): Promise<void> {
     const newKey = (keyDrafts[provider.id] ?? '').trim()
@@ -173,140 +174,144 @@ export function SettingsPage() {
         title="AI Provider & Workspace Settings"
       />
 
-      {error && (
-        <ErrorBanner
-          message={error}
-          onDismiss={() => setError(null)}
-          title="AI provider management error"
-        />
-      )}
+      <TeamInvitationsSection />
 
-      {notice && (
-        <Card className="border-[#BCE6FF] bg-[#F2FAFF]">
-          <p className="m-0 text-sm font-medium text-[#006BB8]">{notice}</p>
-        </Card>
-      )}
+      {isOwner && (
+        <>
+          {error && (
+            <ErrorBanner
+              message={error}
+              onDismiss={() => setError(null)}
+              title="AI provider management error"
+            />
+          )}
 
-      {isLoading ? (
-        <div className="space-y-4">
-          <Skeleton className="h-40" label="Loading AI providers" />
-          <Skeleton className="h-40" label="Loading fallback providers" />
-        </div>
-      ) : providers.length === 0 ? (
-        <Card>
-          <EmptyState
-            description="No AI providers were returned by GET /api/v1/ai-providers. Verify backend connection and owner role permissions."
-            title="No AI providers configured"
-          />
-        </Card>
-      ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {providers.map((provider) => {
-            const isBusy = busyId === provider.id
-            const testResult = testResults[provider.id]
-            return (
-              <Card className="space-y-4" key={provider.id}>
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p className="m-0 font-[var(--font-mono)] text-xs text-[var(--text-muted)]">
-                      Priority {provider.priority} · {provider.provider_type} · {provider.slug}
-                    </p>
-                    <h2 className="m-0 mt-1 text-base font-semibold text-[var(--text-primary)]">
-                      {provider.display_name}
-                    </h2>
-                    <p className="m-0 mt-0.5 font-[var(--font-mono)] text-xs text-[var(--text-secondary)]">
-                      Model: {provider.model_name}
-                    </p>
-                  </div>
-                  <Badge tone={PROVIDER_STATUS_TONE[provider.status]}>
-                    {provider.status}
-                  </Badge>
-                </div>
+          {notice && (
+            <Card className="border-[#BCE6FF] bg-[#F2FAFF]">
+              <p className="m-0 text-sm font-medium text-[#006BB8]">{notice}</p>
+            </Card>
+          )}
 
-                <div className="flex flex-wrap gap-2 text-xs text-[var(--text-secondary)]">
-                  <Badge tone={provider.has_api_key ? 'info' : 'neutral'}>
-                    Key source: {provider.key_source}
-                  </Badge>
-                  {provider.api_key_hint && (
-                    <Badge tone="neutral">Hint: {provider.api_key_hint}</Badge>
-                  )}
-                  <Badge tone="neutral">Failures: {provider.failure_count}</Badge>
-                </div>
+          {isLoading ? (
+            <div className="space-y-4">
+              <Skeleton className="h-40" label="Loading AI providers" />
+              <Skeleton className="h-40" label="Loading fallback providers" />
+            </div>
+          ) : providers.length === 0 ? (
+            <Card>
+              <EmptyState
+                description="No AI providers were returned by GET /api/v1/ai-providers. Verify backend connection and owner role permissions."
+                title="No AI providers configured"
+              />
+            </Card>
+          ) : (
+            <div className="grid gap-4 lg:grid-cols-2">
+              {providers.map((provider) => {
+                const isBusy = busyId === provider.id
+                const testResult = testResults[provider.id]
+                return (
+                  <Card className="space-y-4" key={provider.id}>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="m-0 font-[var(--font-mono)] text-xs text-[var(--text-muted)]">
+                          Priority {provider.priority} · {provider.provider_type} · {provider.slug}
+                        </p>
+                        <h2 className="m-0 mt-1 text-base font-semibold text-[var(--text-primary)]">
+                          {provider.display_name}
+                        </h2>
+                        <p className="m-0 mt-0.5 font-[var(--font-mono)] text-xs text-[var(--text-secondary)]">
+                          Model: {provider.model_name}
+                        </p>
+                      </div>
+                      <Badge tone={PROVIDER_STATUS_TONE[provider.status]}>
+                        {provider.status}
+                      </Badge>
+                    </div>
 
-                {provider.last_error && (
-                  <p className="m-0 rounded-md bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                    Last error: {provider.last_error}
-                  </p>
-                )}
+                    <div className="flex flex-wrap gap-2 text-xs text-[var(--text-secondary)]">
+                      <Badge tone={provider.has_api_key ? 'info' : 'neutral'}>
+                        Key source: {provider.key_source}
+                      </Badge>
+                      {provider.api_key_hint && (
+                        <Badge tone="neutral">Hint: {provider.api_key_hint}</Badge>
+                      )}
+                      <Badge tone="neutral">Failures: {provider.failure_count}</Badge>
+                    </div>
 
-                {testResult && (
-                  <p
-                    className={`m-0 rounded-md px-3 py-2 text-xs font-medium ${
-                      testResult.ok
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-rose-50 text-rose-700'
-                    }`}
-                  >
-                    Test: {testResult.ok ? 'Connected' : 'Failed'} ({testResult.status}
-                    {testResult.latency_ms !== null ? ` · ${testResult.latency_ms}ms` : ''})
-                    {testResult.error ? ` — ${testResult.error}` : ''}
-                  </p>
-                )}
+                    {provider.last_error && (
+                      <p className="m-0 rounded-md bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                        Last error: {provider.last_error}
+                      </p>
+                    )}
 
-                {isOwner && (
-                  <div className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
-                    <Input
-                      disabled={isBusy}
-                      id={`key-${provider.id}`}
-                      label="Rotate / set API key (stored as AES-256-GCM)"
-                      onChange={(e) =>
-                        setKeyDrafts((prev) => ({
-                          ...prev,
-                          [provider.id]: e.currentTarget.value,
-                        }))
-                      }
-                      placeholder="Paste new API key..."
-                      type="password"
-                      value={keyDrafts[provider.id] ?? ''}
-                    />
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        disabled={isBusy || !(keyDrafts[provider.id] ?? '').trim()}
-                        onClick={() => void handleSaveKey(provider)}
-                        variant="primary"
+                    {testResult && (
+                      <p
+                        className={`m-0 rounded-md px-3 py-2 text-xs font-medium ${
+                          testResult.ok
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : 'bg-rose-50 text-rose-700'
+                        }`}
                       >
-                        Save key
-                      </Button>
-                      <Button
+                        Test: {testResult.ok ? 'Connected' : 'Failed'} ({testResult.status}
+                        {testResult.latency_ms !== null ? ` · ${testResult.latency_ms}ms` : ''})
+                        {testResult.error ? ` — ${testResult.error}` : ''}
+                      </p>
+                    )}
+
+                    <div className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
+                      <Input
                         disabled={isBusy}
-                        onClick={() => void handleTestProvider(provider)}
-                        variant="secondary"
-                      >
-                        Test connection
-                      </Button>
-                      <Button
-                        disabled={isBusy}
-                        onClick={() => void handleToggleEnabled(provider)}
-                        variant="quiet"
-                      >
-                        {provider.is_enabled ? 'Disable' : 'Enable'}
-                      </Button>
-                      {provider.key_source === 'db' && (
+                        id={`key-${provider.id}`}
+                        label="Rotate / set API key (stored as AES-256-GCM)"
+                        onChange={(e) =>
+                          setKeyDrafts((prev) => ({
+                            ...prev,
+                            [provider.id]: e.currentTarget.value,
+                          }))
+                        }
+                        placeholder="Paste new API key..."
+                        type="password"
+                        value={keyDrafts[provider.id] ?? ''}
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          disabled={isBusy || !(keyDrafts[provider.id] ?? '').trim()}
+                          onClick={() => void handleSaveKey(provider)}
+                          variant="primary"
+                        >
+                          Save key
+                        </Button>
                         <Button
                           disabled={isBusy}
-                          onClick={() => void handleClearKey(provider)}
+                          onClick={() => void handleTestProvider(provider)}
+                          variant="secondary"
+                        >
+                          Test connection
+                        </Button>
+                        <Button
+                          disabled={isBusy}
+                          onClick={() => void handleToggleEnabled(provider)}
                           variant="quiet"
                         >
-                          Clear DB key
+                          {provider.is_enabled ? 'Disable' : 'Enable'}
                         </Button>
-                      )}
+                        {provider.key_source === 'db' && (
+                          <Button
+                            disabled={isBusy}
+                            onClick={() => void handleClearKey(provider)}
+                            variant="quiet"
+                          >
+                            Clear DB key
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </Card>
-            )
-          })}
-        </div>
+                  </Card>
+                )
+              })}
+            </div>
+          )}
+        </>
       )}
 
       <SettingsGovernanceSection
