@@ -6,7 +6,7 @@
 -- -----------------------------------------------------------------------------
 -- 1. Upload Batches Table (tracks file ingestion & self-healing metrics)
 -- -----------------------------------------------------------------------------
-CREATE TABLE public.upload_batches (
+CREATE TABLE IF NOT EXISTS public.upload_batches (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   uploaded_by uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
   source_file varchar(255) NOT NULL,
@@ -23,10 +23,10 @@ CREATE TABLE public.upload_batches (
   completed_at timestamptz
 );
 
-CREATE INDEX idx_upload_batches_uploaded_by_created
+CREATE INDEX IF NOT EXISTS idx_upload_batches_uploaded_by_created
   ON public.upload_batches (uploaded_by, created_at DESC);
 
-CREATE INDEX idx_upload_batches_status
+CREATE INDEX IF NOT EXISTS idx_upload_batches_status
   ON public.upload_batches (status);
 
 COMMENT ON TABLE public.upload_batches IS
@@ -71,11 +71,22 @@ CREATE POLICY upload_batches_select_by_role
 -- -----------------------------------------------------------------------------
 -- 3. Link public.transactions.upload_batch_id & Add Deduplication Index
 -- -----------------------------------------------------------------------------
-ALTER TABLE public.transactions
-  ADD CONSTRAINT transactions_upload_batch_id_fkey
-  FOREIGN KEY (upload_batch_id)
-  REFERENCES public.upload_batches(id)
-  ON DELETE CASCADE;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conname = 'transactions_upload_batch_id_fkey'
+      AND conrelid = 'public.transactions'::regclass
+  ) THEN
+    ALTER TABLE public.transactions
+      ADD CONSTRAINT transactions_upload_batch_id_fkey
+      FOREIGN KEY (upload_batch_id)
+      REFERENCES public.upload_batches(id)
+      ON DELETE CASCADE;
+  END IF;
+END;
+$$;
 
 CREATE INDEX IF NOT EXISTS idx_transactions_dedup_lookup
   ON public.transactions (transaction_date, amount);

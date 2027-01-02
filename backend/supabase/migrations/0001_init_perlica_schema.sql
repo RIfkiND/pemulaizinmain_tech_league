@@ -6,7 +6,7 @@
 -- -----------------------------------------------------------------------------
 -- 1. Identity & RBAC (linked to Supabase auth.users; no social_account table)
 -- -----------------------------------------------------------------------------
-CREATE TABLE public.users (
+CREATE TABLE IF NOT EXISTS public.users (
   id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   full_name varchar(100) NOT NULL,
   email varchar(150) NOT NULL UNIQUE,
@@ -14,12 +14,12 @@ CREATE TABLE public.users (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE public.roles (
+CREATE TABLE IF NOT EXISTS public.roles (
   code varchar(30) PRIMARY KEY,
   description text NOT NULL
 );
 
-CREATE TABLE public.user_roles (
+CREATE TABLE IF NOT EXISTS public.user_roles (
   user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
   role_code varchar(30) NOT NULL REFERENCES public.roles(code) ON DELETE RESTRICT,
   assigned_at timestamptz NOT NULL DEFAULT now(),
@@ -100,7 +100,7 @@ CREATE TRIGGER on_auth_user_created
 -- -----------------------------------------------------------------------------
 -- 2. Field Transactions (supports incomplete/raw and ambiguous rows before self-healing)
 -- -----------------------------------------------------------------------------
-CREATE TABLE public.transactions (
+CREATE TABLE IF NOT EXISTS public.transactions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   uploaded_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
   upload_batch_id uuid NOT NULL,
@@ -133,7 +133,7 @@ CREATE TABLE public.transactions (
 -- -----------------------------------------------------------------------------
 -- 3. General Ledger (Double-Entry Bookkeeping: one transaction can have multiple lines)
 -- -----------------------------------------------------------------------------
-CREATE TABLE public.ledger (
+CREATE TABLE IF NOT EXISTS public.ledger (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   journal_id uuid NOT NULL,
   line_no smallint NOT NULL CHECK (line_no > 0),
@@ -153,7 +153,7 @@ CREATE TABLE public.ledger (
 -- -----------------------------------------------------------------------------
 -- 4. Cashflow Insights (Growth / Downturn & Causal Diagnostics)
 -- -----------------------------------------------------------------------------
-CREATE TABLE public.cashflow_insights (
+CREATE TABLE IF NOT EXISTS public.cashflow_insights (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   period_label varchar(50) NOT NULL UNIQUE,
   start_date date NOT NULL,
@@ -172,7 +172,7 @@ CREATE TABLE public.cashflow_insights (
 -- -----------------------------------------------------------------------------
 -- 5. Pending Actions Queue (Human-in-the-Loop Approval Gate)
 -- -----------------------------------------------------------------------------
-CREATE TABLE public.pending_actions (
+CREATE TABLE IF NOT EXISTS public.pending_actions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   run_id uuid,
   action_type varchar(50) NOT NULL
@@ -192,7 +192,7 @@ CREATE TABLE public.pending_actions (
 -- -----------------------------------------------------------------------------
 -- 6. Episodic Memory (Keyword -> Category Rules, Case-Insensitive Unique)
 -- -----------------------------------------------------------------------------
-CREATE TABLE public.episodic_memory (
+CREATE TABLE IF NOT EXISTS public.episodic_memory (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   keyword varchar(100) NOT NULL,
   assigned_category varchar(100) NOT NULL,
@@ -203,13 +203,13 @@ CREATE TABLE public.episodic_memory (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE UNIQUE INDEX episodic_memory_keyword_lower_uidx
+CREATE UNIQUE INDEX IF NOT EXISTS episodic_memory_keyword_lower_uidx
   ON public.episodic_memory (lower(trim(keyword)));
 
 -- -----------------------------------------------------------------------------
 -- 7. Governance Audit Logs (Immutable Audit Trail)
 -- -----------------------------------------------------------------------------
-CREATE TABLE public.audit_logs (
+CREATE TABLE IF NOT EXISTS public.audit_logs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   action_id uuid REFERENCES public.pending_actions(id) ON DELETE SET NULL,
   actor_type varchar(20) NOT NULL CHECK (actor_type IN ('human', 'ai_agent')),
@@ -227,31 +227,31 @@ CREATE TABLE public.audit_logs (
 -- -----------------------------------------------------------------------------
 -- 8. Core Query Indexes
 -- -----------------------------------------------------------------------------
-CREATE INDEX idx_user_roles_role_code
+CREATE INDEX IF NOT EXISTS idx_user_roles_role_code
   ON public.user_roles (role_code);
 
-CREATE INDEX idx_transactions_batch_status
+CREATE INDEX IF NOT EXISTS idx_transactions_batch_status
   ON public.transactions (upload_batch_id, validation_status);
 
-CREATE INDEX idx_transactions_date
+CREATE INDEX IF NOT EXISTS idx_transactions_date
   ON public.transactions (transaction_date);
 
-CREATE INDEX idx_transactions_uploaded_by
+CREATE INDEX IF NOT EXISTS idx_transactions_uploaded_by
   ON public.transactions (uploaded_by);
 
-CREATE INDEX idx_ledger_entry_date
+CREATE INDEX IF NOT EXISTS idx_ledger_entry_date
   ON public.ledger (entry_date);
 
-CREATE INDEX idx_ledger_journal_id
+CREATE INDEX IF NOT EXISTS idx_ledger_journal_id
   ON public.ledger (journal_id);
 
-CREATE INDEX idx_ledger_transaction_id
+CREATE INDEX IF NOT EXISTS idx_ledger_transaction_id
   ON public.ledger (transaction_id);
 
-CREATE INDEX idx_pending_actions_status_created
+CREATE INDEX IF NOT EXISTS idx_pending_actions_status_created
   ON public.pending_actions (status, created_at DESC);
 
-CREATE INDEX idx_audit_logs_created_at
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at
   ON public.audit_logs (created_at DESC);
 
 -- -----------------------------------------------------------------------------
